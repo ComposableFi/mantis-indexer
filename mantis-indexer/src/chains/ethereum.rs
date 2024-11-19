@@ -1,0 +1,334 @@
+pub mod ethereum_chain {
+    use crate::broadcast;
+    use crate::chains::json;
+    use crate::chains::Value;
+    use crate::env;
+    use crate::solana::solana_chain::solana_on_receive_transfer;
+    use crate::ESCROW_SC_ETHEREUM;
+    use crate::ESCROW_SC_SOLANA;
+    use alloy_primitives::hex;
+    use alloy_primitives::{Log, B256};
+    use alloy_sol_types::sol;
+    use alloy_sol_types::SolEvent;
+    use ethers::prelude::abigen;
+    use ethers::prelude::*;
+    use ethers::utils::hash_message;
+    use solana_sdk::pubkey::Pubkey;
+    use std::convert::TryFrom;
+    use std::str::FromStr;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::sync::Arc;
+    use std::thread;
+    use std::time;
+    use tokio::time::sleep;
+    use tokio::time::Duration;
+    use tokio_tungstenite::tungstenite::protocol::Message;
+
+    static ETHEREUM_BLOCK_NUMBER: AtomicU64 = AtomicU64::new(0);
+
+    sol! {
+        #[derive(Debug)]
+        event CrossChainMsgSolver(uint intentId, string winnerSolver, string token, address user, uint amount, string solverOut);
+        #[derive(Debug)]
+        event CrossChainMsgUser(uint intentId, address user);
+        #[derive(Debug)]
+        event FundsEscrowed(uint intentId);
+    }
+
+    abigen!(
+        ERC20,
+        r#"[{
+            "constant": false,
+            "inputs": [
+                { "name": "_to", "type": "address" },
+                { "name": "_value", "type": "uint256" }
+            ],
+            "name": "transfer",
+            "outputs": [{ "name": "", "type": "bool" }],
+            "type": "function"
+        }]"#
+    );
+
+    abigen!(
+        Escrow,
+        r#"[{
+            "inputs": [
+                { "internalType": "uint256", "name": "intentId", "type": "uint256" },
+                { "internalType": "uint256", "name": "amountOut", "type": "uint256" },
+                { "internalType": "string", "name": "winnerSolver", "type": "string" }
+            ],
+            "name": "updateAuctionData",
+            "outputs": [],
+            "stateMutability": "nonpayable",
+            "type": "function"
+        },
+        {
+            "inputs": [
+                {
+                    "internalType": "string",
+                    "name": "intentId",
+                    "type": "string"
+                },
+                {
+                    "internalType": "bool",
+                    "name": "singleDomain",
+                    "type": "bool"
+                },
+                {
+                    "internalType": "string[]",
+                    "name": "accounts",
+                    "type": "string[]"
+                }
+            ],
+            "name": "userCancelIntent",
+            "outputs": [],
+            "stateMutability": "payable",
+            "type": "function"
+        },
+        {
+            "constant": true,
+            "inputs": [
+                { "name": "intentId", "type": "uint256" }
+            ],
+            "name": "getIntentInfo",
+            "outputs": [
+                {
+                    "components": [
+                        { "name": "tokenIn", "type": "address" },
+                        { "name": "amountIn", "type": "uint256" },
+                        { "name": "srcUser", "type": "address" },
+                        { "name": "tokenOut", "type": "string" },
+                        { "name": "amountOut", "type": "uint256" },
+                        { "name": "dstUser", "type": "string" },
+                        { "name": "winnerSolver", "type": "string" },
+                        { "name": "timeout", "type": "uint256" }
+                    ],
+                    "name": "",
+                    "type": "tuple"
+                }
+            ],
+            "stateMutability": "view",
+            "type": "function"
+        }]"#,
+    );
+    
+    struct IntentInfo {
+        token_in: Address,
+        amount_in: U256,
+        src_user: Address,
+        token_out: String,
+        amount_out: U256,
+        dst_user: String,
+        timeout: U256,
+    }
+
+    pub async fn ethereum_cancel_intent(
+        provider_url: &str,
+        private_key: &str,
+        contract_address: &str,
+        intent_id: &str,
+        single_domain: bool,
+        accounts: Vec<String>,
+    ) -> Result<TransactionReceipt, String> {
+        // Create the provider
+        let provider = Provider::<Http>::try_from(provider_url).map_err(|e| {
+            let err_msg = format!("Failed to create provider: {}", e);
+            eprintln!("{}", err_msg);
+            err_msg
+        })?;
+        let provider = Arc::new(provider);
+
+        // Parse the private key and create the wallet
+        let wallet: LocalWallet = private_key.parse().map_err(|e| {
+            let err_msg = format!("Failed to parse private key: {}", e);
+            eprintln!("{}", err_msg);
+            err_msg
+        })?;
+        let wallet = wallet.with_chain_id(1u64); // Mainnet
+        let wallet = Arc::new(SignerMiddleware::new(provider.clone(), wallet));
+
+        // Parse contract address
+        let contract_address = contract_address.parse::<Address>().map_err(|e| {
+            let err_msg = format!("Failed to parse contract address: {}", e);
+            eprintln!("{}", err_msg);
+            err_msg
+        })?;
+        let contract = Escrow::new(contract_address, wallet.clone());
+
+        let str_accounts = accounts.clone().join(", ");
+
+        // Store the intent and send the transaction
+        let contract = contract.user_cancel_intent(
+            intent_id.to_string(),
+            single_domain,
+            accounts,
+        );
+        
+        println!("cancel: {intent_id}, {single_domain}, {str_accounts}");
+
+        let pending_tx = contract.send();
+        let tx = pending_tx.await.map_err(|e| {
+            let err_msg = format!("Failed to send transaction: {}", e);
+            eprintln!("{}", err_msg);
+            err_msg
+        })?;
+
+        // Await transaction receipt
+        let receipt: TransactionReceipt = tx
+            .await
+            .map_err(|e| {
+                let err_msg = format!("Transaction receipt awaiting failed: {}", e);
+                eprintln!("{}", err_msg);
+                err_msg
+            })?
+            .ok_or_else(|| "Transaction failed or not found".to_string())?;
+
+        Ok(receipt)
+    }
+
+    pub async fn get_current_block_number_ethereum(rpc_url: &str) -> Result<(), String> {
+        // Create the provider, handling any errors that may occur
+        let provider = Provider::<Http>::try_from(rpc_url).map_err(|e| {
+            let err_msg = format!("Failed to create provider: {}", e);
+            eprintln!("{}", err_msg);
+            err_msg
+        })?;
+
+        loop {
+            match provider.get_block_number().await {
+                Ok(res) => {
+                    // Store the block number safely
+                    ETHEREUM_BLOCK_NUMBER.store(res.as_u64(), Ordering::SeqCst);
+                    break;
+                }
+                Err(e) => {
+                    // Log the error and retry after a delay
+                    eprintln!("Failed to get block number: {}", e);
+                    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+                }
+            }
+        }
+
+        Ok(())
+    }
+
+    use futures::stream::StreamExt;
+
+    pub async fn ethereum_listening(
+        src_chain: &str,
+        tx: Arc<broadcast::Sender<Message>>,
+    ) -> Result<(), String> {
+        let rpc_url = env::var("ETHEREUM_RPC")
+            .map_err(|e| format!("Failed to get ETHEREUM_RPC environment variable: {}", e))?;
+        let ws_url = rpc_url.replace("https", "wss");
+
+        let provider_ws = Ws::connect(&ws_url)
+            .await
+            .map_err(|e| format!("Failed to connect to WebSocket: {}", e))
+            .map(Provider::new)?;
+
+        let mut stream = provider_ws
+            .subscribe_blocks()
+            .await
+            .map_err(|e| format!("Failed to subscribe to blocks: {}", e))?;
+
+        let mut filter = Filter::new().select(BlockNumber::Latest);
+        filter.topics = [
+            Some(ValueOrArray::Array(vec![
+                Some(
+                    hex!("bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287").into(),
+                ),
+            ])),
+            None,
+            None,
+            None,
+        ];
+
+        while let Some(block) = stream.next().await {
+            if let Some(_number) = block.number {
+                match provider_ws.get_logs(&filter).await {
+                    Ok(logs) => {
+                        for log in logs {
+                            let data_string = format!("{}", log.data);
+                            let data = data_string[2..].to_string();
+                            let topics = log.topics.clone();
+
+                            if let Some(topic) = topics.get(0) {
+                                if topic == &H256::from_str(
+                                    "bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287",
+                                )
+                                .map_err(|e| format!("Failed to parse H256: {}", e))?
+                                {
+                                    let log = Log::new(vec![
+                                        B256::from_str("0xbbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287").unwrap()
+                                     ],
+                                        hex::decode(data).unwrap().into()
+                                     ).unwrap();
+                                    let event = FundsEscrowed::decode_log_object(&log, true)
+                                        .map_err(|e| format!("Failed to decode log object: {}", e))?; 
+
+                                    let intent_id = U256::from_dec_str(&event.intentId.to_string()).unwrap();
+
+                                    sleep(Duration::from_millis(500)).await;
+
+                                    let provider = Provider::<Http>::try_from(env::var("ETHEREUM_RPC").expect("ETHEREUM_RPC must be set")).unwrap();
+                                    let client = Arc::new(provider);
+
+                                    let contract_address = ESCROW_SC_ETHEREUM.parse::<Address>().unwrap();
+                                    let contract = Escrow::new(contract_address, client.clone());
+
+                                    let (token_in, amount_in, src_user, token_out, amount_out, dst_user, _winner_solver, timeout) = contract.get_intent_info(intent_id.into()).call().await.unwrap();
+
+                                    let intent_info = IntentInfo {
+                                        token_in,
+                                        amount_in,
+                                        src_user,
+                                        token_out,
+                                        amount_out,
+                                        dst_user,
+                                        timeout,
+                                    };
+
+                                    let dst_chain = if intent_info.dst_user.len() > 42 {
+                                        "solana"
+                                    } else {
+                                        "ethereum"
+                                    }; 
+
+                                    //current timestamp in unix time
+                                    let current_time = std::time::SystemTime::now()
+                                        .duration_since(std::time::UNIX_EPOCH)
+                                        .unwrap()
+                                        .as_secs();
+                                    
+                                    let rpc_url = env::var("ETHEREUM_RPC").expect("ETHEREUM_RPC must be set");
+                                    let private_key = env::var("ETHEREUM_PKEY").expect("ETHEREUM_PKEY must be set");
+                                    
+
+                                    tokio::spawn(async move {
+                                        if timeout.as_u64() > current_time{
+                                            tokio::time::sleep(std::time::Duration::from_secs(timeout.as_u64() - current_time)).await;
+                                        }
+                                        ethereum_cancel_intent(&rpc_url, 
+                                            &private_key, 
+                                            ESCROW_SC_ETHEREUM, 
+                                            &intent_id.to_string(), 
+                                            true, 
+                                            vec![]).await.unwrap();
+                                    });
+                                    
+                                }
+                            }
+                        }
+                    }
+                    Err(err) => {
+                        eprintln!("Error fetching logs: {:?}", err);
+                        return Err(format!("Error fetching logs: {}", err));
+                    }
+                }
+            }
+        }
+
+        Ok(())
+    }
+}
