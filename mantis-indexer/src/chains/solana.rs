@@ -243,33 +243,16 @@ pub mod solana_chain {
                         if let Some(logs) = extract_logs(&text) {
                             for log in logs.iter().rev() {
                                 if log.contains("Program data:") && &log.to_string() != &rep_msg && rep_msg.len() != 114 && log.len() > 15 {
-                                    if let Ok(intent) = decode_event(log.to_string()).await {
-                                        rep_msg = log.clone().to_string();
+                                    let events = get_events_from_logs(vec![log.to_string()]);
 
-                                        let intent = intent.clone();
-
-                                        let current_time = std::time::SystemTime::now()
-                                        .duration_since(std::time::UNIX_EPOCH)
-                                        .unwrap()
-                                        .as_secs();
-                                        
-                                        thread::spawn(move || {
-                                            if intent.timeout_timestamp_in_sec > current_time {
-                                                thread::sleep(Duration::from_secs(intent.timeout_timestamp_in_sec - current_time));
-                                            }
-                                            crate::solana_cancel_intent::user_cancel_intent(
-                                                None,
-                                                Some(auctioneer_state),
-                                                None,
-                                                &intent.token_in.to_string(),
-                                                auctioneer,
-                                                &intent.intent_id,
-                                            );
-                                        });
-                                        
+                                    for event in events.0{
+                                        match event {
+                                            Event::StoreIntent(StoreIntent { intent }) => {
+                                            },
+                                            _ => {}
+                                        }
                                     }
-
-                                    break;
+                                    continue;
                                 }
                             }
                         }
@@ -299,7 +282,8 @@ pub mod solana_chain {
             })
     }
 
-    pub fn get_events_from_logs(logs: Vec<String>) -> (Vec<StoreIntent>, u64) {
+    pub fn get_events_from_logs(logs: Vec<String>) -> (Vec<bridge_escrow::events::Event>, u64) {
+        sleep(Duration::from_millis(100));
         let serialized_events: Vec<&str> = logs
             .iter()
             .filter_map(|log| {
@@ -327,100 +311,41 @@ pub mod solana_chain {
 
         let height = height_str.parse::<u64>().unwrap();
 
-        let events: Vec<StoreIntent> = serialized_events
+        let events: Vec<bridge_escrow::events::Event> = serialized_events
             .iter()
             .filter_map(|event| {
-                let decoded_event = base64::prelude::BASE64_STANDARD.decode(event).ok()?;
-                let decoded_event: Event = BorshDeserialize::try_from_slice(&decoded_event).ok()?;
-
-                if let Event::StoreIntent(escrow_funds_event) = decoded_event {
-                    Some(escrow_funds_event)
-                } else {
-                    None
+                let decoded_event = base64::prelude::BASE64_STANDARD.decode(event);
+                if let Ok(decoded_event) = decoded_event {
+                    let decoded_event: Result<bridge_escrow::events::Event, String> =
+                        borsh::BorshDeserialize::try_from_slice(&decoded_event).map_err(|e| {
+                            e.to_string()
+                        });
+                    if let Ok(decoded_event) = decoded_event {
+                        return Some(decoded_event);
+                    }
                 }
+                None
             })
             .collect();
 
         (events, height)
     }
     
-    pub async fn decode_event(log: String) -> Result<Intent, String> {
-        // Extract events from the log
-        sleep(Duration::from_millis(100));
-        let (eves, _height) = get_events_from_logs(vec![log]);
+    // pub async fn decode_event(log: String) -> Result<Intent, String> {
+    //     // Extract events from the log
+    //     sleep(Duration::from_millis(100));
+    //     let (eves, _height) = get_events_from_logs(vec![log]);
     
-        // Check if there are events
-        if eves.is_empty() {
-            return Err("No events found".to_string());
-        }
+    //     // Check if there are events
+    //     if eves.is_empty() {
+    //         return Err("No events found".to_string());
+    //     }
     
-        let event = &eves[0];
-
-        // Determine destination chain
-        let dst_chain = if event.intent.user_out.len() > 42 {
-            "solana"
-        } else {
-            "ethereum"
-        };
-
-        let intent = event.intent.clone();
-        return Ok(intent);
+    //     let event = &eves[0];
         
-    
-        
-    
-        // Create intent JSON
-        // let intent = json!({
-        //     "function_name": "swap",
-        //     "src_chain": "solana",
-        //     "dst_chain": dst_chain,
-        //     "inputs": {
-        //         "SwapTransfer": {
-        //             "token_in": &event.intent.token_in.to_string(),
-        //             "amount_in": &event.intent.amount_in.to_string(),
-        //             "src_chain_user": &event.intent.user_in.to_string(),
-        //             "timeout": &event.intent.timeout_timestamp_in_sec.to_string()
-        //         }
-        //     },
-        //     "outputs": {
-        //         "SwapTransfer": {
-        //             "token_out": &event.intent.token_out,
-        //             "amount_out": &event.intent.amount_out,
-        //             "dst_chain_user": &event.intent.user_out
-        //         }
-        //     }
-        // });
-    
-        // // Deserialize intent JSON into PostIntentInfo
-        // let intent_info: PostIntentInfo = match serde_json::from_value(intent.clone()) {
-        //     Ok(info) => info,
-        //     Err(e) => return Err(format!("Failed to parse intent JSON: {}", e)),
-        // };
-    
-        // // Insert intent into INTENTS map
-        // {
-        //     let mut intents = INTENTS.write().await;
-        //     intents.insert(event.intent.intent_id.clone(), intent_info);
-        //     drop(intents);
-        // }
-
-        // // start auction
-        // let intent_id_clone = event.intent.intent_id.clone();
-        // tokio::spawn(async move {
-        //     auction(&intent_id_clone).await;
-        // });
-    
-        // // Return success response as a JSON string
-        // let response = json!({
-        //     "code": 1,
-        //     "msg": {
-        //         "intent_id": event.intent.intent_id,
-        //         "intent": intent,
-        //     }
-        // });
-    
-        // Ok(response.to_string())
-    }
+    //     let intent = event.intent.clone();
+    //     return Ok(intent);
+    // }
     
     pub fn solana_on_receive_transfer(
         memo: String,

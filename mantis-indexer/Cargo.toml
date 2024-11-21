@@ -1,5 +1,5 @@
 [package]
-name = "auctioner"
+name = "mantis-indexer"
 version = "0.1.0"
 edition = "2021"
 
@@ -31,6 +31,11 @@ hex-literal = "0.4.1"
 borsh = { version = "0.10.3", default-features = false }
 base64 = { version = "0.22.1", default-features = false, features = ["alloc"] }
 bridge-escrow = { git = "https://github.com/ComposableFi/emulated-light-client.git", branch = "upgrade" }
+diesel = { version = "2.1.0", features = ["postgres", "serde_json", "chrono"] }
+chrono = "0.4.38"
+log = "0.4.20"
+env_logger = "0.7.1"
+dotenvy = "0.15"
 
 [patch.crates-io]
 # aes-gcm-siv 0.10.3 and curve25519-dalek 3.x pin zeroize to <1.4
