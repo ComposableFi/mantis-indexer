@@ -245,13 +245,7 @@ pub mod solana_chain {
                                 if log.contains("Program data:") && &log.to_string() != &rep_msg && rep_msg.len() != 114 && log.len() > 15 {
                                     let events = get_events_from_logs(vec![log.to_string()]);
 
-                                    for event in events.0{
-                                        match event {
-                                            Event::StoreIntent(StoreIntent { intent }) => {
-                                            },
-                                            _ => {}
-                                        }
-                                    }
+                                    crate::utils::store_solana_events(events, connection, transaction_hash);
                                     continue;
                                 }
                             }

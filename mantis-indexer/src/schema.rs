@@ -6,6 +6,7 @@ diesel::table! {
         intent_id -> Varchar,
         token_mint -> Varchar,
         amount -> Int8,
+        transaction_hash -> Varchar,
     }
 }
 
@@ -18,11 +19,12 @@ diesel::table! {
         token_in -> Varchar,
         amount_in -> Int8,
         token_out -> Varchar,
-        amount_out -> Int8,
-        winner_solver -> Nullable<Varchar>,
+        amount_out -> Varchar,
+        winner_solver -> Varchar,
         creation_timestamp_in_sec -> Int8,
         timeout_timestamp_in_sec -> Int8,
         single_domain -> Bool,
+        transaction_hash -> Varchar,
     }
 }
 
@@ -43,11 +45,12 @@ diesel::table! {
         token_in -> Varchar,
         amount_in -> Int8,
         token_out -> Varchar,
-        amount_out -> Int8,
-        winner_solver -> Nullable<Varchar>,
+        amount_out -> Varchar,
+        winner_solver -> Varchar,
         creation_timestamp_in_sec -> Int8,
         timeout_timestamp_in_sec -> Int8,
         single_domain -> Bool,
+        transaction_hash -> Varchar,
     }
 }
 
@@ -57,6 +60,7 @@ diesel::table! {
         intent_id -> Varchar,
         amount_out -> Varchar,
         winner_solver -> Varchar,
+        transaction_hash -> Varchar,
     }
 }
 

@@ -11,11 +11,12 @@ pub struct IntentStoreSolanaEvents {
     pub token_in: String,
     pub amount_in: i64,
     pub token_out: String,
-    pub amount_out: i64,
-    pub winner_solver: Option<String>,
+    pub amount_out: String,
+    pub winner_solver: String,
     pub creation_timestamp_in_sec: i64,
     pub timeout_timestamp_in_sec: i64,
     pub single_domain: bool,
+    pub transaction_hash: String,
 }
 
 #[derive(Insertable, Queryable, Selectable, Debug)]
@@ -26,6 +27,7 @@ pub struct UpdateAuctionDataSolanaEvents{
     pub intent_id: String,
     pub amount_out: String,
     pub winner_solver: String,
+    pub transaction_hash: String,
 }
 
 #[derive(Insertable, Queryable, Selectable, Debug)]
@@ -39,11 +41,12 @@ pub struct SendFundsToUserSolanaEvents{
     pub token_in: String,
     pub amount_in: i64,
     pub token_out: String,
-    pub amount_out: i64,
-    pub winner_solver: Option<String>,
+    pub amount_out: String,
+    pub winner_solver: String,
     pub creation_timestamp_in_sec: i64,
     pub timeout_timestamp_in_sec: i64,
     pub single_domain: bool,
+    pub transaction_hash: String,
 }
 
 #[derive(Insertable, Queryable, Selectable, Debug)]
@@ -54,4 +57,5 @@ pub struct OnTimeoutSolanaEvents{
     pub intent_id: String,
     pub token_mint: String,
     pub amount: i64,
+    pub transaction_hash: String,
 }
