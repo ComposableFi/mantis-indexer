@@ -25,6 +25,14 @@ pub mod ethereum_chain {
 
     static ETHEREUM_BLOCK_NUMBER: AtomicU64 = AtomicU64::new(0);
 
+    const CROSS_CHAIN_MSG_SOLVER: &str = "bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287";
+    const CROSS_CHAIN_MSG_USER: &str = "bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287";
+    const FUNDS_ESCROWED: &str = "bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287";
+    const UPDATE_INTENT: &str = "bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287";
+    const SEND_FUNDS_TO_USER_EVENT: &str = "bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287";
+    const ON_RECEIVE_TRANSFER_USER: &str = "bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287";
+    const ON_RECEIVE_TRANSFER_SOLVER: &str = "bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287";
+
     sol! {
         #[derive(Debug)]
         event CrossChainMsgSolver(uint intentId, string winnerSolver, string token, address user, uint amount);
@@ -245,6 +253,21 @@ pub mod ethereum_chain {
                 Some(
                     hex!("bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287").into(),
                 ),
+                Some(
+                    hex!("bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287").into(),
+                ),
+                Some(
+                    hex!("bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287").into(),
+                ),
+                Some(
+                    hex!("bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287").into(),
+                ),
+                Some(
+                    hex!("bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287").into(),
+                ),
+                Some(
+                    hex!("bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287").into(),
+                ),
             ])),
             None,
             None,
@@ -284,43 +307,43 @@ pub mod ethereum_chain {
 
                                 
 
-                                let cross_chain_msg_solver = fetch_event::<CrossChainMsgSolver>(&topic, data.clone(), "bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287")?;
+                                let cross_chain_msg_solver = fetch_event::<CrossChainMsgSolver>(&topic, data.clone(), CROSS_CHAIN_MSG_SOLVER)?;
                                 if let Some(cross_chain_msg_solver) = cross_chain_msg_solver{
                                     //store into db
                                     continue;
                                 }
 
-                                let cross_chain_msg_user = fetch_event::<CrossChainMsgUser>(&topic, data.clone(), "bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287")?;
+                                let cross_chain_msg_user = fetch_event::<CrossChainMsgUser>(&topic, data.clone(), CROSS_CHAIN_MSG_USER)?;
                                 if let Some(cross_chain_msg_user) = cross_chain_msg_user{
                                     //store into db
                                     continue;
                                 }
 
-                                let funds_escrowed = fetch_event::<FundsEscrowed>(&topic, data.clone(), "bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287")?;
+                                let funds_escrowed = fetch_event::<FundsEscrowed>(&topic, data.clone(), FUNDS_ESCROWED)?;
                                 if let Some(funds_escrowed) = funds_escrowed{
                                     //store into db
                                     continue;
                                 }
 
-                                let update_intent = fetch_event::<UpdateIntent>(&topic, data.clone(), "bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287")?;
+                                let update_intent = fetch_event::<UpdateIntent>(&topic, data.clone(), FUNDS_ESCROWED)?;
                                 if let Some(update_intent) = update_intent{
                                     //store into db
                                     continue;
                                 }
 
-                                let send_funds_to_user_event = fetch_event::<SendFundsToUserEvent>(&topic, data.clone(), "bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287")?;
+                                let send_funds_to_user_event = fetch_event::<SendFundsToUserEvent>(&topic, data.clone(), SEND_FUNDS_TO_USER_EVENT)?;
                                 if let Some(send_funds_to_user_event) = send_funds_to_user_event{
                                     //store into db
                                     continue;
                                 }
 
-                                let on_receive_transfer_user = fetch_event::<OnReceiveTransferUser>(&topic, data.clone(), "bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287")?;
+                                let on_receive_transfer_user = fetch_event::<OnReceiveTransferUser>(&topic, data.clone(), ON_RECEIVE_TRANSFER_USER)?;
                                 if let Some(on_receive_transfer_user) = on_receive_transfer_user{
                                     //store into db
                                     continue;
                                 }
 
-                                let on_receive_transfer_solver = fetch_event::<OnReceiveTransferSolver>(&topic, data.clone(), "bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287")?;
+                                let on_receive_transfer_solver = fetch_event::<OnReceiveTransferSolver>(&topic, data.clone(), ON_RECEIVE_TRANSFER_SOLVER)?;
                                 if let Some(on_receive_transfer_solver) = on_receive_transfer_solver{
                                     //store into db
                                     continue;
