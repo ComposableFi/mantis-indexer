@@ -27,11 +27,19 @@ pub mod ethereum_chain {
 
     sol! {
         #[derive(Debug)]
-        event CrossChainMsgSolver(uint intentId, string winnerSolver, string token, address user, uint amount, string solverOut);
+        event CrossChainMsgSolver(uint intentId, string winnerSolver, string token, address user, uint amount);
         #[derive(Debug)]
-        event CrossChainMsgUser(uint intentId, address user);
+        event CrossChainMsgUser(uint intentId);
         #[derive(Debug)]
         event FundsEscrowed(uint intentId);
+        #[derive(Debug)]
+        event UpdateIntent(uint intentId);
+        #[derive(Debug)]
+        event SendFundsToUserEvent(uint intent_id, string winnerSolver, address tokenIn, uint amountIn, string tokenOut, string dstUser, uint256 amountOut);
+        #[derive(Debug)]
+        event OnReceiveTransferUser(string intent_id, address token, address user, uint amount);
+        #[derive(Debug)]
+        event OnReceiveTransferSolver(string intent_id, address amoiunt, string solver, uint amount);
     }
 
     abigen!(
