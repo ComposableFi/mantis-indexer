@@ -251,6 +251,9 @@ pub mod ethereum_chain {
             None,
         ];
 
+        let provider = Provider::<Http>::try_from(env::var("ETHEREUM_RPC").expect("ETHEREUM_RPC must be set")).unwrap();
+        let client = Arc::new(provider);
+
         while let Some(block) = stream.next().await {
             if let Some(_number) = block.number {
                 match provider_ws.get_logs(&filter).await {
@@ -259,72 +262,106 @@ pub mod ethereum_chain {
                             let data_string = format!("{}", log.data);
                             let data = data_string[2..].to_string();
                             let topics = log.topics.clone();
+                            let tx_hash = log.transaction_hash.unwrap();
 
                             if let Some(topic) = topics.get(0) {
-                                if topic == &H256::from_str(
-                                    "bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287",
-                                )
-                                .map_err(|e| format!("Failed to parse H256: {}", e))?
-                                {
+
+                                fn fetch_event<T: SolEvent>(topic: &H256, data: String, topic_str: &str) -> Result<Option<T>, String> {
+                                    if topic != &H256::from_str(
+                                        topic_str,
+                                    ).map_err(|e| format!("Failed to parse H256: {}", e))?{
+                                        return Ok(None);
+                                    }
                                     let log = Log::new(vec![
-                                        B256::from_str("0xbbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287").unwrap()
+                                        B256::from_str(topic_str).unwrap()
                                      ],
-                                        hex::decode(data).unwrap().into()
+                                        hex::decode(data.clone()).unwrap().into()
                                      ).unwrap();
-                                    let event = FundsEscrowed::decode_log_object(&log, true)
+                                    let event = T::decode_log_object(&log, true)
                                         .map_err(|e| format!("Failed to decode log object: {}", e))?; 
-
-                                    let intent_id = U256::from_dec_str(&event.intentId.to_string()).unwrap();
-
-                                    sleep(Duration::from_millis(500)).await;
-
-                                    let provider = Provider::<Http>::try_from(env::var("ETHEREUM_RPC").expect("ETHEREUM_RPC must be set")).unwrap();
-                                    let client = Arc::new(provider);
-
-                                    let contract_address = ESCROW_SC_ETHEREUM.parse::<Address>().unwrap();
-                                    let contract = Escrow::new(contract_address, client.clone());
-
-                                    let (token_in, amount_in, src_user, token_out, amount_out, dst_user, _winner_solver, timeout) = contract.get_intent_info(intent_id.into()).call().await.unwrap();
-
-                                    let intent_info = IntentInfo {
-                                        token_in,
-                                        amount_in,
-                                        src_user,
-                                        token_out,
-                                        amount_out,
-                                        dst_user,
-                                        timeout,
-                                    };
-
-                                    let dst_chain = if intent_info.dst_user.len() > 42 {
-                                        "solana"
-                                    } else {
-                                        "ethereum"
-                                    }; 
-
-                                    //current timestamp in unix time
-                                    let current_time = std::time::SystemTime::now()
-                                        .duration_since(std::time::UNIX_EPOCH)
-                                        .unwrap()
-                                        .as_secs();
-                                    
-                                    let rpc_url = env::var("ETHEREUM_RPC").expect("ETHEREUM_RPC must be set");
-                                    let private_key = env::var("ETHEREUM_PKEY").expect("ETHEREUM_PKEY must be set");
-                                    
-
-                                    tokio::spawn(async move {
-                                        if timeout.as_u64() > current_time{
-                                            tokio::time::sleep(std::time::Duration::from_secs(timeout.as_u64() - current_time)).await;
-                                        }
-                                        ethereum_cancel_intent(&rpc_url, 
-                                            &private_key, 
-                                            ESCROW_SC_ETHEREUM, 
-                                            &intent_id.to_string(), 
-                                            true, 
-                                            vec![]).await.unwrap();
-                                    });
-                                    
+                                    Ok(Some(event))
                                 }
+
+                                
+
+                                let cross_chain_msg_solver = fetch_event::<CrossChainMsgSolver>(&topic, data.clone(), "bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287")?;
+                                if let Some(cross_chain_msg_solver) = cross_chain_msg_solver{
+                                    //store into db
+                                    continue;
+                                }
+
+                                let cross_chain_msg_user = fetch_event::<CrossChainMsgUser>(&topic, data.clone(), "bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287")?;
+                                if let Some(cross_chain_msg_user) = cross_chain_msg_user{
+                                    //store into db
+                                    continue;
+                                }
+
+                                let funds_escrowed = fetch_event::<FundsEscrowed>(&topic, data.clone(), "bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287")?;
+                                if let Some(funds_escrowed) = funds_escrowed{
+                                    //store into db
+                                    continue;
+                                }
+
+                                let update_intent = fetch_event::<UpdateIntent>(&topic, data.clone(), "bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287")?;
+                                if let Some(update_intent) = update_intent{
+                                    //store into db
+                                    continue;
+                                }
+
+                                let send_funds_to_user_event = fetch_event::<SendFundsToUserEvent>(&topic, data.clone(), "bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287")?;
+                                if let Some(send_funds_to_user_event) = send_funds_to_user_event{
+                                    //store into db
+                                    continue;
+                                }
+
+                                let on_receive_transfer_user = fetch_event::<OnReceiveTransferUser>(&topic, data.clone(), "bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287")?;
+                                if let Some(on_receive_transfer_user) = on_receive_transfer_user{
+                                    //store into db
+                                    continue;
+                                }
+
+                                let on_receive_transfer_solver = fetch_event::<OnReceiveTransferSolver>(&topic, data.clone(), "bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287")?;
+                                if let Some(on_receive_transfer_solver) = on_receive_transfer_solver{
+                                    //store into db
+                                    continue;
+                                }
+
+
+                                // if topic == &H256::from_str(
+                                //     "bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287",
+                                // )
+                                // .map_err(|e| format!("Failed to parse H256: {}", e))?
+                                // {
+                                //     let log = Log::new(vec![
+                                //         B256::from_str("0xbbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287").unwrap()
+                                //      ],
+                                //         hex::decode(data.clone()).unwrap().into()
+                                //      ).unwrap();
+                                //     let event = FundsEscrowed::decode_log_object(&log, true)
+                                //         .map_err(|e| format!("Failed to decode log object: {}", e))?; 
+
+                                //     let intent_id = U256::from_dec_str(&event.intentId.to_string()).unwrap();
+
+                                //     // sleep(Duration::from_millis(500)).await;
+
+                                    
+
+                                //     // let intent = get_intent_info(client.clone(), intent_id).await;
+
+                                //     // let dst_chain = if intent_info.dst_user.len() > 42 {
+                                //     //     "solana"
+                                //     // } else {
+                                //     //     "ethereum"
+                                //     // }; 
+
+                                //     // //current timestamp in unix time
+                                //     // let current_time = std::time::SystemTime::now()
+                                //     //     .duration_since(std::time::UNIX_EPOCH)
+                                //     //     .unwrap()
+                                //     //     .as_secs();
+                                    
+                                // }
+                                
                             }
                         }
                     }
@@ -337,5 +374,22 @@ pub mod ethereum_chain {
         }
 
         Ok(())
+    }
+
+async fn get_intent_info(client: Arc<Provider<Http>>, intent_id: U256) -> IntentInfo {
+        let contract_address = ESCROW_SC_ETHEREUM.parse::<Address>().unwrap();
+        let contract = Escrow::new(contract_address, client.clone());
+    
+        let (token_in, amount_in, src_user, token_out, amount_out, dst_user, _winner_solver, timeout) = contract.get_intent_info(intent_id.into()).call().await.unwrap();
+    
+        IntentInfo {
+            token_in,
+            amount_in,
+            src_user,
+            token_out,
+            amount_out,
+            dst_user,
+            timeout,
+        }
     }
 }

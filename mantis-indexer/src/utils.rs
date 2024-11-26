@@ -97,26 +97,6 @@ pub fn store_solana_events(
                     .values(&store_intent_solana_data)
                     .execute(connection);
             }
-            // Event::OnReceiveTransfer(e) => {
-            //     let _ = diesel::insert_into(crate::schema::on_receive_transfer)
-            //         .values(&e)
-            //         .execute(connection);
-            // }
-            // Event::SendFundsToUser(e) => {
-            //     let _ = diesel::insert_into(crate::schema::send_funds_to_user)
-            //         .values(&e)
-            //         .execute(connection);
-            // }
-            // Event::SendFundsToUserCrossChain(e) => {
-            //     let _ = diesel::insert_into(crate::schema::send_funds_to_user_cross_chain)
-            //         .values(&e)
-            //         .execute(connection);
-            // }
-            // Event::OnTimeout(e) => {
-            //     let _ = diesel::insert_into(crate::schema::on_timeout)
-            //         .values(&e)
-            //         .execute(connection);
-            // }
             _ => {}
         }
     }
