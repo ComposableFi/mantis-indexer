@@ -3,7 +3,6 @@ pub mod ethereum_chain {
     use crate::chains::json;
     use crate::chains::Value;
     use crate::env;
-    use crate::solana::solana_chain::solana_on_receive_transfer;
     use crate::ESCROW_SC_ETHEREUM;
     use crate::ESCROW_SC_SOLANA;
     use alloy_primitives::hex;

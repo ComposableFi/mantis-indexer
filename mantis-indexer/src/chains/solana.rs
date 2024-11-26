@@ -147,71 +147,11 @@ pub mod solana_chain {
         }
     }
 
-    pub async fn solana_update_intent(
-        intent_id: &str,
-        amount_out: &str,
-        winner_solver: &str,
-        program_id: Pubkey,
-        rpc_url: String,
-    ) -> Result<(), String> {
-        let solana_keypair = env::var("SOLANA_KEYPAIR")
-            .map_err(|e| format!("Failed to read SOLANA_KEYPAIR from environment: {}", e))?;
-
-        let auctioneer = Arc::new(Keypair::from_base58_string(&solana_keypair));
-        let auctioneer_state = Pubkey::find_program_address(&[b"auctioneer"], &program_id).0;
-
-        let auctioneer_clone = Arc::clone(&auctioneer);
-        let intent_id = intent_id.to_string();
-        let amount_out = amount_out.to_string();
-        let winner_solver = winner_solver.to_string();
-
-        let handle = thread::spawn(move || {
-            let client = anchor_client::Client::new_with_options(
-                Cluster::Custom(rpc_url.clone(), rpc_url),
-                auctioneer_clone.clone(),
-                CommitmentConfig::processed(),
-            );
-
-            let program = client.program(program_id).unwrap();
-
-            let intent_state =
-                Pubkey::find_program_address(&[b"intent", intent_id.as_bytes()], &program.id()).0;
-
-            // Only auctioneer should be able to call this function
-            let result = program
-                .request()
-                .accounts(bridge_escrow::accounts::UpdateAuctionData {
-                    authority: auctioneer.pubkey(), // Must be auctioneer
-                    auctioneer: auctioneer_state,
-                    intent: intent_state,
-                })
-                .args(bridge_escrow::instruction::UpdateAuctionData {
-                    intent_id: intent_id.clone(),
-                    amount_out: amount_out.clone().to_string(),
-                    winner_solver: winner_solver.to_string(),
-                })
-                .payer(auctioneer.clone())
-                .signer(&*auctioneer)
-                .send_with_spinner_and_config(RpcSendTransactionConfig {
-                    skip_preflight: true,
-                    ..RpcSendTransactionConfig::default()
-                });
-
-            match result {
-                Ok(_) => Ok(()),
-                Err(e) => Err(format!("Failed to send transaction: {}", e)),
-            }
-        });
-
-        handle
-            .join()
-            .map_err(|e| format!("Thread panicked: {:?}", e))?
-    }
-
     pub async fn solana_listening(tx: Arc<broadcast::Sender<Message>>) -> Result<(), String> {
         //todo double check where to get the auctioneer address.
         let auctioneer = "5zCZ3jk8EZnJyG7fhDqD6tmqiYTLZjik5HUpGMnHrZfC";
         let auctioneer_state = Pubkey::find_program_address(&[b"auctioneer"], &bridge_escrow::ID).0;
+        let connection = &mut crate::utils::establish_connection();
         loop {
             let ws_url =
                 "ws://mainnet.helius-rpc.com/?api-key=5ae782d8-6bf6-489c-b6df-ef7e6289e193";
@@ -244,8 +184,9 @@ pub mod solana_chain {
                             for log in logs.iter().rev() {
                                 if log.contains("Program data:") && &log.to_string() != &rep_msg && rep_msg.len() != 114 && log.len() > 15 {
                                     let events = get_events_from_logs(vec![log.to_string()]);
-
-                                    crate::utils::store_solana_events(events, connection, transaction_hash);
+                                    
+                                    let transaction_hash = log.split("Transaction Signature: ").collect::<Vec<&str>>()[1].to_string();
+                                    crate::utils::store_solana_events(events.0, connection, transaction_hash);
                                     continue;
                                 }
                             }
@@ -340,55 +281,4 @@ pub mod solana_chain {
     //     let intent = event.intent.clone();
     //     return Ok(intent);
     // }
-    
-    pub fn solana_on_receive_transfer(
-        memo: String,
-        event: CrossChainMsgSolver,
-        program_id: Pubkey,
-        rpc_url: String
-    ) {
-            // let solana_keypair = env::var("SOLANA_KEYPAIR")
-            // .map_err(|e| format!("Failed to read SOLANA_KEYPAIR from environment: {}", e)).unwrap();
-
-            // let auctioneer = Arc::new(Keypair::from_base58_string(&solana_keypair));
-            // let auctioneer_state = Pubkey::find_program_address(&[b"auctioneer"], &program_id).0;
-
-            // let client = anchor_client::Client::new_with_options(
-            //     Cluster::Custom(rpc_url.clone(), rpc_url),
-            //     auctioneer.clone(),
-            //     CommitmentConfig::processed(),
-            // );
-
-            // let program = client.program(bridge_escrow::ID);
-
-            // let intent_state =
-            //     Pubkey::find_program_address(&[b"intent", event.intentId.to_string().as_bytes()], &bridge_escrow::ID).0;
-
-            // let escrow_token_account = get_associated_token_address(&auctioneer_state, &Pubkey::from_str(&event.token).unwrap());
-            // let solver_token_account = get_associated_token_address(&Pubkey::from_str(&event.winnerSolver).unwrap(), &Pubkey::from_str(&event.token).unwrap());
-
-            // program
-            //     .unwrap()
-            //     .request()
-            //     // Add compute unit limits if necessary
-            //     // .instruction(ComputeBudgetInstruction::set_compute_unit_limit(1_000_000))
-            //     .accounts(bridge_escrow::accounts::ReceiveTransferContext {
-            //         authority: auctioneer.pubkey(),
-            //         auctioneer_state,
-            //         token_mint: Pubkey::from_str(&event.token).unwrap(),
-            //         escrow_token_account,
-            //         solver_token_account,
-            //         instruction: solana_program::sysvar::instructions::ID.into(),
-            //         token_program: anchor_spl::token::ID,
-            //         intent: intent_state,
-            //     })
-            //     .args(bridge_escrow::instruction::OnReceiveTransfer { intent_id: event.intentId.to_string(), memo })
-            //     .payer(auctioneer.clone())
-            //     .signer(&*auctioneer)
-            //     .send_with_spinner_and_config(solana_client::rpc_config::RpcSendTransactionConfig {
-            //         skip_preflight: true,
-            //         ..Default::default()
-            //     })
-            //     .expect("Transaction failed");
-    }
 }
