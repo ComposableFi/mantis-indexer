@@ -5,6 +5,8 @@ use std::env;
 use diesel::prelude::*;
 use bridge_escrow::events::Event;
 
+use crate::models::IntentStoreEthereumEvents;
+
 /// Setup logging to display on the console
 pub fn setup_logging(log_level: log::LevelFilter) {
     env_logger::builder()
@@ -20,6 +22,50 @@ pub fn establish_connection() -> PgConnection {
     let database_url = env::var("GUEST_CHAIN_EXPLORER").expect("DATABASE_URL must be set");
     PgConnection::establish(&database_url)
         .unwrap_or_else(|_| panic!("Error connecting to {}", database_url))
+}
+
+pub fn store_eth_event(
+    event: IntentStoreEthereumEvents,
+    connection: &mut PgConnection,
+) {
+    use crate::schema::store_intent_ethereum_events::dsl::store_intent_ethereum_events;
+    let _ = diesel::insert_into(store_intent_ethereum_events)
+        .values(&event)
+        .execute(connection);
+}
+
+pub fn update_eth_event(
+    // event: IntentStoreEthereumEvents,
+    intent_id_params: String,
+    user_in_params: String,
+    user_out_params: String,
+    token_in_params: String,
+    amount_in_params: i64,
+    token_out_params: String,
+    amount_out_params: i64,
+    winner_solver_params: String,
+    connection: &mut PgConnection,
+) {
+    use crate::schema::store_intent_ethereum_events::dsl::store_intent_ethereum_events;
+    use crate::schema::store_intent_ethereum_events::dsl::*;
+    let _ = diesel::update(store_intent_ethereum_events.filter(intent_id.eq(intent_id_params)))
+        .set((
+            user_in.eq(user_in_params),
+            user_out.eq(user_out_params),
+            token_in.eq(token_in_params),
+            amount_in.eq(amount_in_params),
+            token_out.eq(token_out_params),
+            amount_out.eq(amount_out_params),
+            winner_solver.eq(winner_solver_params), 
+            // creation_timestamp_in_sec.eq(event.creation_timestamp_in_sec), 
+            // timeout_timestamp_in_sec.eq(event.timeout_timestamp_in_sec), 
+            // single_domain.eq(event.single_domain), 
+            // solver_transfer_data_winner_solver.eq(event.solver_transfer_data_winner_solver), 
+            // solver_transfer_data_token.eq(event.solver_transfer_data_token), 
+            // solver_transfer_data_user.eq(event.solver_transfer_data_user), 
+            // solver_transfer_data_amount.eq(event.solver_transfer_data_amount)
+        ))
+        .execute(connection);
 }
 
 pub fn store_solana_events(

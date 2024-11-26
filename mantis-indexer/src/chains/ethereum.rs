@@ -3,6 +3,9 @@ pub mod ethereum_chain {
     use crate::chains::json;
     use crate::chains::Value;
     use crate::env;
+    use crate::models::IntentStoreEthereumEvents;
+    use crate::utils::store_eth_event;
+    use crate::utils::update_eth_event;
     use crate::ESCROW_SC_ETHEREUM;
     use crate::ESCROW_SC_SOLANA;
     use alloy_primitives::hex;
@@ -233,6 +236,7 @@ pub mod ethereum_chain {
         src_chain: &str,
         tx: Arc<broadcast::Sender<Message>>,
     ) -> Result<(), String> {
+        let connection = &mut crate::utils::establish_connection();
         let rpc_url = env::var("ETHEREUM_RPC")
             .map_err(|e| format!("Failed to get ETHEREUM_RPC environment variable: {}", e))?;
         let ws_url = rpc_url.replace("https", "wss");
@@ -321,13 +325,48 @@ pub mod ethereum_chain {
 
                                 let funds_escrowed = fetch_event::<FundsEscrowed>(&topic, data.clone(), FUNDS_ESCROWED)?;
                                 if let Some(funds_escrowed) = funds_escrowed{
-                                    //store into db
+                                    let intent_id = U256::from_dec_str(&funds_escrowed.intentId.to_string()).unwrap();
+                                    let intent = get_intent_info(client.clone(), intent_id).await;
+                                    //let insert into db
+                                    let db_eth_intent = IntentStoreEthereumEvents {
+                                        id: 0,
+                                        intent_id: funds_escrowed.intentId.to_string(),
+                                        is_cancelled: false,
+                                        user_in: intent.src_user.clone().to_string(),
+                                        user_out: intent.dst_user.clone(),
+                                        token_in: intent.token_in.clone().to_string(),
+                                        amount_in: intent.amount_in.as_u64() as i64,
+                                        token_out: intent.token_out.clone(),
+                                        amount_out: intent.amount_out.as_u64() as i64,
+                                        winner_solver: intent.dst_user,
+                                        creation_timestamp_in_sec: 0,
+                                        timeout_timestamp_in_sec: intent.timeout.as_u64() as i64,
+                                        single_domain: false,
+                                        solver_transfer_data_winner_solver: None,
+                                        solver_transfer_data_token: None,
+                                        solver_transfer_data_user: None,
+                                        solver_transfer_data_amount: None,
+                                        transaction_hash: tx_hash.to_string(),
+                                    };
+                                    store_eth_event(db_eth_intent, connection);
                                     continue;
                                 }
 
                                 let update_intent = fetch_event::<UpdateIntent>(&topic, data.clone(), FUNDS_ESCROWED)?;
                                 if let Some(update_intent) = update_intent{
                                     //store into db
+                                    let intent_id = U256::from_dec_str(&update_intent.intentId.to_string()).unwrap();
+                                    let intent = get_intent_info(client.clone(), intent_id).await;
+                                    update_eth_event(update_intent.intentId.to_string(),
+                                    intent.src_user.clone().to_string(),
+                                        intent.dst_user.clone(),
+                                        intent.token_in.clone().to_string(),
+                                        intent.amount_in.as_u64() as i64,
+                                        intent.token_out.clone(),
+                                        intent.amount_out.as_u64() as i64,
+                                        intent.dst_user,
+                                        connection
+                                    );
                                     continue;
                                 }
 

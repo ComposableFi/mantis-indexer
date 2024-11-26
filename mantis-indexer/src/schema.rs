@@ -37,6 +37,29 @@ diesel::table! {
 }
 
 diesel::table! {
+    store_intent_ethereum_events (id) {
+        id -> Int4,
+        intent_id -> Varchar,
+        is_cancelled -> Bool,
+        user_in -> Varchar,
+        user_out -> Varchar,
+        token_in -> Varchar,
+        amount_in -> Int8,
+        token_out -> Varchar,
+        amount_out -> Int8,
+        winner_solver -> Varchar,
+        creation_timestamp_in_sec -> Int8,
+        timeout_timestamp_in_sec -> Int8,
+        single_domain -> Bool,
+        solver_transfer_data_winner_solver -> Nullable<Varchar>,
+        solver_transfer_data_token -> Nullable<Varchar>,
+        solver_transfer_data_user -> Nullable<Varchar>,
+        solver_transfer_data_amount -> Nullable<Int8>,
+        transaction_hash -> Varchar,
+    }
+}
+
+diesel::table! {
     store_intent_solana_events (id) {
         id -> Int4,
         intent_id -> Varchar,
@@ -68,6 +91,7 @@ diesel::allow_tables_to_appear_in_same_query!(
     on_timeout_solana_events,
     send_funds_to_user_solana_events,
     settings,
+    store_intent_ethereum_events,
     store_intent_solana_events,
     update_auction_data_solana_events,
 );
