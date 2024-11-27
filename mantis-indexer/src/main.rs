@@ -38,9 +38,9 @@ pub async fn get_intents(limit: web::Path<u32>) -> impl Responder {
     HttpResponse::Ok().body(serde_json::to_string(&x).unwrap())
 }
 
-// #[tokio::main]
-#[actix_web::main]
-async fn main() -> std::io::Result<()> {
+#[tokio::main]
+// #[actix_web::main]
+async fn main() {
     dotenv::dotenv().ok();
     init_system().await;
 
@@ -55,13 +55,46 @@ async fn main() -> std::io::Result<()> {
         }
     });
 
-    let tx_clone = Arc::clone(&tx);
-    let handle1 = tokio::spawn(async {
-        match solana_listening(tx_clone).await {
-            Ok(_) => println!("Solana listening finished"),
-            Err(e) => panic!("Solana listening failed with error: {}", e),
-        }
-    });
+    // let tx_clone = Arc::clone(&tx);
+    // let handle1 = tokio::spawn(async {
+    //     match solana_listening(tx_clone).await {
+    //         Ok(_) => println!("Solana listening finished"),
+    //         Err(e) => panic!("Solana listening failed with error: {}", e),
+    //     }
+    // });
+
+    if let Err(e) = handle0.await {
+        panic!("Ethereum Task panicked: {:?}", e);
+    }
+    // if let Err(e) = handle1.await {
+    //     panic!("Solana Task panicked: {:?}", e);
+    // }
+}
+
+// #[tokio::main]
+// #[actix_web::main]
+async fn main2() -> std::io::Result<()> {
+    dotenv::dotenv().ok();
+    init_system().await;
+
+    // let (tx, _rx) = broadcast::channel(50);
+    // let tx = Arc::new(tx);
+
+    // let tx_clone = Arc::clone(&tx);
+    // let handle0 = tokio::spawn(async {
+    //     match ethereum_listening("solana", tx_clone).await {
+    //         Ok(_) => println!("Ethereum listening finished"),
+    //         Err(e) => panic!("Ethereum listening failed with error: {}", e),
+    //     }
+    // });
+
+    // let tx_clone = Arc::clone(&tx);
+    // let handle1 = tokio::spawn(async {
+    //     match solana_listening(tx_clone).await {
+    //         Ok(_) => println!("Solana listening finished"),
+    //         Err(e) => panic!("Solana listening failed with error: {}", e),
+    //     }
+    // });
 
     
 

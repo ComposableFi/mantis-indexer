@@ -153,6 +153,7 @@ pub mod solana_chain {
         let auctioneer_state = Pubkey::find_program_address(&[b"auctioneer"], &bridge_escrow::ID).0;
         let connection = &mut crate::utils::establish_connection();
         loop {
+            println!("Listening for Solana events in loop");
             let ws_url =
                 "ws://mainnet.helius-rpc.com/?api-key=5ae782d8-6bf6-489c-b6df-ef7e6289e193";
             let (ws_stream, _) = connect_async(ws_url)
@@ -177,6 +178,8 @@ pub mod solana_chain {
 
             let mut rep_msg = String::default();
             while let Some(message) = ws_receiver.next().await {
+                println!("Listening for Solana events in while loop");
+                println!("{:?}", message);
                 match message {
                     Ok(Message::Text(text)) => {
                         if let Some(logs) = extract_logs(&text) {

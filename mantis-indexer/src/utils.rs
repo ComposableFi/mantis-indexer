@@ -20,7 +20,7 @@ use crate::schema::solana_intents::dsl::*;
 pub fn establish_connection() -> PgConnection {
     // dotenv().ok();
 
-    let database_url = env::var("GUEST_CHAIN_EXPLORER").expect("DATABASE_URL must be set");
+    let database_url = env::var("MANTIS_EXPLORER").expect("DATABASE_URL must be set");
     PgConnection::establish(&database_url)
         .unwrap_or_else(|_| panic!("Error connecting to {}", database_url))
 }
@@ -139,6 +139,7 @@ pub fn store_solana_events(
     transaction_hash_params: String,
 ) {
     for i in events{
+        print!("{:?}", i);
         match i{
             Event::OnTimeout(e) => {
                 let timeout_event = crate::models::OnTimeoutSolanaEvents {
@@ -149,9 +150,10 @@ pub fn store_solana_events(
                     transaction_hash: transaction_hash_params.clone(),
                 };
                 use crate::schema::on_timeout_solana_events::dsl::on_timeout_solana_events;
-                let _ = diesel::insert_into(on_timeout_solana_events)
+                let result = diesel::insert_into(on_timeout_solana_events)
                     .values(&timeout_event)
                     .execute(connection);
+                log::info!("OnTimeout: {:?}", result);
             }
             Event::UpdateAuctionData(e) => {
                 let e2 = e.clone();
@@ -163,18 +165,20 @@ pub fn store_solana_events(
                     transaction_hash: transaction_hash_params.clone(),
                 };
                 use crate::schema::update_auction_data_solana_events::dsl::update_auction_data_solana_events;
-                let _ = diesel::insert_into(update_auction_data_solana_events)
+                let result = diesel::insert_into(update_auction_data_solana_events)
                     .values(&update_auction_data)
                     .execute(connection);
+                log::info!("UpdateAuctionData: {:?}", result);
                 let e = e2;
 
                 use crate::schema::solana_intents::dsl::solana_intents;
-                let _ = diesel::update(solana_intents.filter(intent_id.eq(e.intent_id)))
+                let result = diesel::update(solana_intents.filter(intent_id.eq(e.intent_id)))
                     .set((
                         amount_out.eq(e.amount_out),
                         winner_solver.eq(e.winner_solver),
                     ))
                     .execute(connection);
+                log::info!("UpdateAuctionData: {:?}", result);
             }
             Event::SendFundsToUser(e) => {
                 let e2 = e.clone();
@@ -194,17 +198,20 @@ pub fn store_solana_events(
                     transaction_hash: transaction_hash_params.clone(),
                 };
                 use crate::schema::send_funds_to_user_solana_events::dsl::send_funds_to_user_solana_events;
-                let _ = diesel::insert_into(send_funds_to_user_solana_events)
+                let result = diesel::insert_into(send_funds_to_user_solana_events)
                     .values(&send_funds_to_user_solana_data)
                     .execute(connection);
 
+                log::info!("SendFundsToUser: {:?}", result);
+
                 let e = e2;
                 use crate::schema::solana_intents::dsl::solana_intents;
-                let _ = diesel::update(solana_intents.filter(intent_id.eq(e.intent.intent_id)))
+                let result = diesel::update(solana_intents.filter(intent_id.eq(e.intent.intent_id)))
                     .set((
                         is_solved.eq(true),
                     ))
                     .execute(connection);
+                log::info!("SendFundsToUser: {:?}", result);
             }
             Event::StoreIntent(e) => {
                 let e2 = e.clone();
@@ -224,9 +231,10 @@ pub fn store_solana_events(
                     transaction_hash: transaction_hash_params.clone(),
                 };
                 use crate::schema::store_intent_solana_events::dsl::store_intent_solana_events;
-                let _ = diesel::insert_into(store_intent_solana_events)
+                let result = diesel::insert_into(store_intent_solana_events)
                     .values(&store_intent_solana_data)
                     .execute(connection);
+                log::info!("StoreIntent: {:?}", result);
 
                 let e = e2;
                 use crate::schema::solana_intents::dsl::solana_intents;
@@ -247,22 +255,25 @@ pub fn store_solana_events(
                     is_cancelled: false,
                     is_solved: false,
                 };
-                let _ = diesel::insert_into(solana_intents)
+                let result = diesel::insert_into(solana_intents)
                     .values(solana_intents_item)
                     .execute(connection);
+                log::info!("StoreIntent: {:?}", result);
             },
             Event::SendFundsToUserCrossChain(e) => {
                 let intent_id_data = e.memo.split(",").collect::<Vec<&str>>();
                 if intent_id_data.len() < 1{
+                    log::info!("No intent_id found in SendFundsToUserCrossChain: {:?}", e.memo);
                     continue;
                 }
                 let intent_id_data = intent_id_data[0].to_string();
                 use crate::schema::solana_intents::dsl::solana_intents;
-                let _ = diesel::update(solana_intents.filter(intent_id.eq(intent_id_data)))
+                let result = diesel::update(solana_intents.filter(intent_id.eq(intent_id_data)))
                     .set((
                         is_solved.eq(true),
                     ))
                     .execute(connection);
+                log::info!("SendFundsToUserCrossChain: {:?}", result);
             },
             _ => {}
         }

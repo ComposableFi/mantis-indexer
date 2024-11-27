@@ -239,6 +239,7 @@ pub mod ethereum_chain {
         src_chain: &str,
         tx: Arc<broadcast::Sender<Message>>,
     ) -> Result<(), String> {
+        println!("Starting Ethereum listener");
         let connection = &mut crate::utils::establish_connection();
         let rpc_url = env::var("ETHEREUM_RPC")
             .map_err(|e| format!("Failed to get ETHEREUM_RPC environment variable: {}", e))?;
@@ -297,6 +298,7 @@ pub mod ethereum_chain {
                             if let Some(topic) = topics.get(0) {
 
                                 fn fetch_event<T: SolEvent>(topic: &H256, data: String, topic_str: &str) -> Result<Option<T>, String> {
+                                    println!("topic: {:?}", topic);
                                     if topic != &H256::from_str(
                                         topic_str,
                                     ).map_err(|e| format!("Failed to parse H256: {}", e))?{
@@ -311,6 +313,8 @@ pub mod ethereum_chain {
                                         .map_err(|e| format!("Failed to decode log object: {}", e))?; 
                                     Ok(Some(event))
                                 }
+
+                                println!("topic: {:?}", topic);
 
                                 
 
@@ -399,52 +403,15 @@ pub mod ethereum_chain {
 
                                 let on_receive_transfer_user = fetch_event::<OnReceiveTransferUser>(&topic, data.clone(), ON_RECEIVE_TRANSFER_USER)?;
                                 if let Some(on_receive_transfer_user) = on_receive_transfer_user{
-                                    //store into db
+                                    //skip
                                     continue;
                                 }
 
                                 let on_receive_transfer_solver = fetch_event::<OnReceiveTransferSolver>(&topic, data.clone(), ON_RECEIVE_TRANSFER_SOLVER)?;
                                 if let Some(on_receive_transfer_solver) = on_receive_transfer_solver{
-                                    //store into db
+                                    //skip
                                     continue;
                                 }
-
-
-                                // if topic == &H256::from_str(
-                                //     "bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287",
-                                // )
-                                // .map_err(|e| format!("Failed to parse H256: {}", e))?
-                                // {
-                                //     let log = Log::new(vec![
-                                //         B256::from_str("0xbbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287").unwrap()
-                                //      ],
-                                //         hex::decode(data.clone()).unwrap().into()
-                                //      ).unwrap();
-                                //     let event = FundsEscrowed::decode_log_object(&log, true)
-                                //         .map_err(|e| format!("Failed to decode log object: {}", e))?; 
-
-                                //     let intent_id = U256::from_dec_str(&event.intentId.to_string()).unwrap();
-
-                                //     // sleep(Duration::from_millis(500)).await;
-
-                                    
-
-                                //     // let intent = get_intent_info(client.clone(), intent_id).await;
-
-                                //     // let dst_chain = if intent_info.dst_user.len() > 42 {
-                                //     //     "solana"
-                                //     // } else {
-                                //     //     "ethereum"
-                                //     // }; 
-
-                                //     // //current timestamp in unix time
-                                //     // let current_time = std::time::SystemTime::now()
-                                //     //     .duration_since(std::time::UNIX_EPOCH)
-                                //     //     .unwrap()
-                                //     //     .as_secs();
-                                    
-                                // }
-                                
                             }
                         }
                     }

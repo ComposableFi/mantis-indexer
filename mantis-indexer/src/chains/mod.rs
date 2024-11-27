@@ -22,8 +22,8 @@ pub const ESCROW_SC_SOLANA: &str = "AhfoGVmS19tvkEG2hBuZJ1D6qYEjyFmXZ1qPoFD6H4Mj
 pub async fn init_system() {
     let ethereum_rpc = env::var("ETHEREUM_RPC").expect("ETHEREUM_RPC must be set");
     let solana_rpc = env::var("SOLANA_RPC").expect("SOLANA_RPC must be set");
-    let mantis_rpc = env::var("MANTIS_RPC").expect("MANTIS_RPC must be set");
-    get_current_block_number_solana(&solana_rpc).await;
+    // let mantis_rpc = env::var("MANTIS_RPC").expect("MANTIS_RPC must be set");
+    // get_current_block_number_solana(&solana_rpc).await;
     // get_current_block_number_mantis(&mantis_rpc).await;
     let _ = get_current_block_number_ethereum(&ethereum_rpc).await;
 }
