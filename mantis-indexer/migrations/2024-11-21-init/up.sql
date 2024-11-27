@@ -70,3 +70,22 @@ CREATE TABLE store_intent_ethereum_events (
   solver_transfer_data_amount BIGINT NULL,
   transaction_hash VARCHAR NOT NULL
 );
+
+
+CREATE TABLE solana_intents (
+  id SERIAL PRIMARY KEY,
+  intent_id VARCHAR NOT NULL,
+  user_in VARCHAR NOT NULL,
+  user_out VARCHAR NOT NULL,
+  token_in VARCHAR NOT NULL,
+  amount_in BIGINT NOT NULL,
+  token_out VARCHAR NOT NULL,
+  amount_out VARCHAR NOT NULL,
+  winner_solver VARCHAR NOT NULL,
+  creation_timestamp_in_sec BIGINT NOT NULL,
+  timeout_timestamp_in_sec BIGINT NOT NULL,
+  single_domain BOOLEAN DEFAULT FALSE NOT NULL,
+  transaction_hash VARCHAR NOT NULL,
+  is_cancelled BOOLEAN DEFAULT FALSE NOT NULL,
+  is_solved BOOLEAN DEFAULT FALSE NOT NULL
+);

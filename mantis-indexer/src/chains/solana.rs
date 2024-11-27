@@ -179,7 +179,6 @@ pub mod solana_chain {
             while let Some(message) = ws_receiver.next().await {
                 match message {
                     Ok(Message::Text(text)) => {
-                        //println!("MSG: {text}");
                         if let Some(logs) = extract_logs(&text) {
                             for log in logs.iter().rev() {
                                 if log.contains("Program data:") && &log.to_string() != &rep_msg && rep_msg.len() != 114 && log.len() > 15 {

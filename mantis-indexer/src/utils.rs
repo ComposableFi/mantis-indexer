@@ -6,6 +6,7 @@ use diesel::prelude::*;
 use bridge_escrow::events::Event;
 
 use crate::models::IntentStoreEthereumEvents;
+use crate::schema::solana_intents::dsl::*;
 
 /// Setup logging to display on the console
 // pub fn setup_logging(log_level: log::LevelFilter) {
@@ -142,7 +143,7 @@ pub fn update_eth_event_send_funds_to_user_event(
 pub fn store_solana_events(
     events: Vec<Event>,
     connection: &mut PgConnection,
-    transaction_hash: String,
+    transaction_hash_params: String,
 ) {
     for i in events{
         match i{
@@ -152,7 +153,7 @@ pub fn store_solana_events(
                     intent_id: e.intent_id,
                     token_mint: e.token_mint,
                     amount: e.amount as i64,
-                    transaction_hash: transaction_hash.clone(),
+                    transaction_hash: transaction_hash_params.clone(),
                 };
                 use crate::schema::on_timeout_solana_events::dsl::on_timeout_solana_events;
                 let _ = diesel::insert_into(on_timeout_solana_events)
@@ -165,7 +166,7 @@ pub fn store_solana_events(
                     intent_id: e.intent_id,
                     amount_out: e.amount_out,
                     winner_solver: e.winner_solver,
-                    transaction_hash: transaction_hash.clone(),
+                    transaction_hash: transaction_hash_params.clone(),
                 };
                 use crate::schema::update_auction_data_solana_events::dsl::update_auction_data_solana_events;
                 let _ = diesel::insert_into(update_auction_data_solana_events)
@@ -173,6 +174,7 @@ pub fn store_solana_events(
                     .execute(connection);
             }
             Event::SendFundsToUser(e) => {
+                let e2 = e.clone();
                 let send_funds_to_user_solana_data = crate::models::SendFundsToUserSolanaEvents {
                     id: 0,
                     intent_id: e.intent.intent_id,
@@ -186,14 +188,23 @@ pub fn store_solana_events(
                     creation_timestamp_in_sec: e.intent.creation_timestamp_in_sec as i64,
                     timeout_timestamp_in_sec: e.intent.timeout_timestamp_in_sec as i64,
                     single_domain: e.intent.single_domain,
-                    transaction_hash: transaction_hash.clone(),
+                    transaction_hash: transaction_hash_params.clone(),
                 };
                 use crate::schema::send_funds_to_user_solana_events::dsl::send_funds_to_user_solana_events;
                 let _ = diesel::insert_into(send_funds_to_user_solana_events)
                     .values(&send_funds_to_user_solana_data)
                     .execute(connection);
+
+                let e = e2;
+                use crate::schema::solana_intents::dsl::solana_intents;
+                let _ = diesel::update(solana_intents.filter(intent_id.eq(e.intent.intent_id)))
+                    .set((
+                        is_solved.eq(true),
+                    ))
+                    .execute(connection);
             }
             Event::StoreIntent(e) => {
+                let e2 = e.clone();
                 let store_intent_solana_data = crate::models::IntentStoreSolanaEvents {
                     id: 0,
                     intent_id: e.intent.intent_id,
@@ -207,13 +218,49 @@ pub fn store_solana_events(
                     creation_timestamp_in_sec: e.intent.creation_timestamp_in_sec as i64,
                     timeout_timestamp_in_sec: e.intent.timeout_timestamp_in_sec as i64,
                     single_domain: e.intent.single_domain,
-                    transaction_hash: transaction_hash.clone(),
+                    transaction_hash: transaction_hash_params.clone(),
                 };
                 use crate::schema::store_intent_solana_events::dsl::store_intent_solana_events;
                 let _ = diesel::insert_into(store_intent_solana_events)
                     .values(&store_intent_solana_data)
                     .execute(connection);
-            }
+
+                let e = e2;
+                use crate::schema::solana_intents::dsl::solana_intents;
+                let solana_intents_item = crate::models::SolanaIntents {
+                    id: 0,
+                    intent_id: e.intent.intent_id,
+                    user_in: e.intent.user_in.to_string(),
+                    user_out: e.intent.user_out,
+                    token_in: e.intent.token_in.to_string(),
+                    amount_in: e.intent.amount_in as i64,
+                    token_out: e.intent.token_out.to_string(),
+                    amount_out: e.intent.amount_out,
+                    winner_solver: e.intent.winner_solver,
+                    creation_timestamp_in_sec: e.intent.creation_timestamp_in_sec as i64,
+                    timeout_timestamp_in_sec: e.intent.timeout_timestamp_in_sec as i64,
+                    single_domain: e.intent.single_domain,
+                    transaction_hash: transaction_hash_params.clone(),
+                    is_cancelled: false,
+                    is_solved: false,
+                };
+                let _ = diesel::insert_into(solana_intents)
+                    .values(solana_intents_item)
+                    .execute(connection);
+            },
+            Event::SendFundsToUserCrossChain(e) => {
+                let intent_id_data = e.memo.split(",").collect::<Vec<&str>>();
+                if intent_id_data.len() < 1{
+                    continue;
+                }
+                let intent_id_data = intent_id_data[0].to_string();
+                use crate::schema::solana_intents::dsl::solana_intents;
+                let _ = diesel::update(solana_intents.filter(intent_id.eq(intent_id_data)))
+                    .set((
+                        is_solved.eq(true),
+                    ))
+                    .execute(connection);
+            },
             _ => {}
         }
     }
