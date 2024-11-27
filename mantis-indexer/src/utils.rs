@@ -35,13 +35,12 @@ pub fn store_eth_event(
         .execute(connection);
 }
 
-//event CrossChainMsgSolver(uint intentId, string winnerSolver, string token, address user, uint amount);
 pub fn store_eth_event_cross_chain_msg_solver(
-    // event: IntentStoreEthereumEvents,
     intent_id_params: String,
     winner_solver_params: String,
     token_params: String,
     user_params: String,
+    amount_params: i64,
     connection: &mut PgConnection,
 ) {
     use crate::schema::store_intent_ethereum_events::dsl::store_intent_ethereum_events;
@@ -54,14 +53,8 @@ pub fn store_eth_event_cross_chain_msg_solver(
             solver_transfer_data_winner_solver.eq(winner_solver_params),
             solver_transfer_data_token.eq(token_params),
             solver_transfer_data_user.eq(user_params),
-            solver_transfer_data_amount.eq(0), //todo
-            // creation_timestamp_in_sec.eq(event.creation_timestamp_in_sec), 
-            // timeout_timestamp_in_sec.eq(event.timeout_timestamp_in_sec), 
-            // single_domain.eq(event.single_domain), 
-            // solver_transfer_data_winner_solver.eq(event.solver_transfer_data_winner_solver), 
-            // solver_transfer_data_token.eq(event.solver_transfer_data_token), 
-            // solver_transfer_data_user.eq(event.solver_transfer_data_user), 
-            // solver_transfer_data_amount.eq(event.solver_transfer_data_amount)
+            solver_transfer_data_amount.eq(amount_params),
+            
         ))
         .execute(connection);
 }

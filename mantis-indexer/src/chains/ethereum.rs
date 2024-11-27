@@ -317,11 +317,15 @@ pub mod ethereum_chain {
                                 let cross_chain_msg_solver = fetch_event::<CrossChainMsgSolver>(&topic, data.clone(), CROSS_CHAIN_MSG_SOLVER)?;
                                 if let Some(cross_chain_msg_solver) = cross_chain_msg_solver{
                                     //store into db
+                                    let amount = U256::from_dec_str(&cross_chain_msg_solver.amount.to_string()).unwrap();
+                                    let amount = amount.as_u64();
+                                    //to u64
                                     store_eth_event_cross_chain_msg_solver(
                                         cross_chain_msg_solver.intentId.to_string(),
                                         cross_chain_msg_solver.winnerSolver,
                                         cross_chain_msg_solver.token,
                                         cross_chain_msg_solver.user.to_string(),
+                                        amount as i64,
                                         connection
                                     );
                                     continue;
