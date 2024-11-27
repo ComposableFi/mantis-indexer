@@ -62,9 +62,9 @@ pub struct OnTimeoutSolanaEvents{
 
 
 #[derive(Insertable, Queryable, Selectable, Debug)]
-#[diesel(table_name = crate::schema::store_intent_ethereum_events)]
+#[diesel(table_name = crate::schema::solana_ethereum_intents)]
 #[diesel(check_for_backend(diesel::pg::Pg))]
-pub struct IntentStoreEthereumEvents {
+pub struct SolanaEthIntents {
     pub id: i32,
     pub intent_id: String,
     pub is_cancelled: bool,
@@ -88,23 +88,23 @@ pub struct IntentStoreEthereumEvents {
     pub transaction_hash: String,
 }
 
-#[derive(Insertable, Queryable, Selectable, Debug)]
-#[diesel(table_name = crate::schema::solana_intents)]
-#[diesel(check_for_backend(diesel::pg::Pg))]
-pub struct SolanaIntents {
-    pub id: i32,
-    pub intent_id: String,
-    pub user_in: String,
-    pub user_out: String,
-    pub token_in: String,
-    pub amount_in: i64,
-    pub token_out: String,
-    pub amount_out: String,
-    pub winner_solver: String,
-    pub creation_timestamp_in_sec: i64,
-    pub timeout_timestamp_in_sec: i64,
-    pub single_domain: bool,
-    pub transaction_hash: String,
-    pub is_cancelled: bool,
-    pub is_solved: bool,
-}
+// #[derive(Insertable, Queryable, Selectable, Debug)]
+// #[diesel(table_name = crate::schema::solana_intents)]
+// #[diesel(check_for_backend(diesel::pg::Pg))]
+// pub struct SolanaIntents {
+//     pub id: i32,
+//     pub intent_id: String,
+//     pub user_in: String,
+//     pub user_out: String,
+//     pub token_in: String,
+//     pub amount_in: i64,
+//     pub token_out: String,
+//     pub amount_out: String,
+//     pub winner_solver: String,
+//     pub creation_timestamp_in_sec: i64,
+//     pub timeout_timestamp_in_sec: i64,
+//     pub single_domain: bool,
+//     pub transaction_hash: String,
+//     pub is_cancelled: bool,
+//     pub is_solved: bool,
+// }

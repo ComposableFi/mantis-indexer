@@ -3,7 +3,7 @@ pub mod ethereum_chain {
     use crate::chains::json;
     use crate::chains::Value;
     use crate::env;
-    use crate::models::IntentStoreEthereumEvents;
+    use crate::models::SolanaEthIntents;
     use crate::utils::store_eth_event;
     use crate::utils::store_eth_event_cross_chain_msg_solver;
     use crate::utils::store_eth_event_cross_chain_msg_user;
@@ -348,7 +348,7 @@ pub mod ethereum_chain {
                                 if let Some(funds_escrowed) = funds_escrowed{
                                     let intent_id = U256::from_dec_str(&funds_escrowed.intentId.to_string()).unwrap();
                                     let intent = get_intent_info(client.clone(), intent_id).await;
-                                    let db_eth_intent = IntentStoreEthereumEvents {
+                                    let db_eth_intent = SolanaEthIntents {
                                         id: 0,
                                         intent_id: funds_escrowed.intentId.to_string(),
                                         is_cancelled: false,

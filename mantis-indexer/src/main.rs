@@ -34,6 +34,7 @@ pub struct IntentResp{
 ),
 responses((status = 200, description = "{ 'status' : 'ok', 'data' : 'Intent object', 'message': '' }", body = IntentResp)))]
 pub async fn get_intents(limit: web::Path<u32>) -> impl Responder {
+    let connection = &mut crate::utils::establish_connection();
     let x = IntentResp {};
     HttpResponse::Ok().body(serde_json::to_string(&x).unwrap())
 }

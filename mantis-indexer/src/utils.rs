@@ -5,8 +5,8 @@ use std::env;
 use diesel::prelude::*;
 use bridge_escrow::events::Event;
 
-use crate::models::IntentStoreEthereumEvents;
-use crate::schema::solana_intents::dsl::*;
+use crate::models::SolanaEthIntents;
+use crate::schema::solana_ethereum_intents::dsl::*;
 
 /// Setup logging to display on the console
 // pub fn setup_logging(log_level: log::LevelFilter) {
@@ -26,11 +26,11 @@ pub fn establish_connection() -> PgConnection {
 }
 
 pub fn store_eth_event(
-    event: IntentStoreEthereumEvents,
+    event: SolanaEthIntents,
     connection: &mut PgConnection,
 ) {
-    use crate::schema::store_intent_ethereum_events::dsl::store_intent_ethereum_events;
-    let _ = diesel::insert_into(store_intent_ethereum_events)
+    use crate::schema::solana_ethereum_intents::dsl::solana_ethereum_intents;
+    let _ = diesel::insert_into(solana_ethereum_intents)
         .values(&event)
         .execute(connection);
 }
@@ -43,9 +43,9 @@ pub fn store_eth_event_cross_chain_msg_solver(
     amount_params: i64,
     connection: &mut PgConnection,
 ) {
-    use crate::schema::store_intent_ethereum_events::dsl::store_intent_ethereum_events;
-    use crate::schema::store_intent_ethereum_events::dsl::*;
-    let _ = diesel::update(store_intent_ethereum_events.filter(intent_id.eq(intent_id_params)))
+    use crate::schema::solana_ethereum_intents::dsl::solana_ethereum_intents;
+    use crate::schema::solana_ethereum_intents::dsl::*;
+    let _ = diesel::update(solana_ethereum_intents.filter(intent_id.eq(intent_id_params)))
         .set((
             winner_solver.eq(winner_solver_params.clone()), 
             is_solved.eq(true),
@@ -65,9 +65,9 @@ pub fn store_eth_event_cross_chain_msg_user(
     intent_id_params: String,
     connection: &mut PgConnection,
 ) {
-    use crate::schema::store_intent_ethereum_events::dsl::store_intent_ethereum_events;
-    use crate::schema::store_intent_ethereum_events::dsl::*;
-    let _ = diesel::update(store_intent_ethereum_events.filter(intent_id.eq(intent_id_params)))
+    use crate::schema::solana_ethereum_intents::dsl::solana_ethereum_intents;
+    use crate::schema::solana_ethereum_intents::dsl::*;
+    let _ = diesel::update(solana_ethereum_intents.filter(intent_id.eq(intent_id_params)))
         .set((
             is_cancelled.eq(true),
         ))
@@ -88,9 +88,9 @@ pub fn update_eth_event(
     winner_solver_params: String,
     connection: &mut PgConnection,
 ) {
-    use crate::schema::store_intent_ethereum_events::dsl::store_intent_ethereum_events;
-    use crate::schema::store_intent_ethereum_events::dsl::*;
-    let _ = diesel::update(store_intent_ethereum_events.filter(intent_id.eq(intent_id_params)))
+    use crate::schema::solana_ethereum_intents::dsl::solana_ethereum_intents;
+    use crate::schema::solana_ethereum_intents::dsl::*;
+    let _ = diesel::update(solana_ethereum_intents.filter(intent_id.eq(intent_id_params)))
         .set((
             user_in.eq(user_in_params),
             user_out.eq(user_out_params),
@@ -116,9 +116,9 @@ pub fn update_eth_event_send_funds_to_user_event(
     winner_solver_params: String,
     connection: &mut PgConnection,
 ) {
-    use crate::schema::store_intent_ethereum_events::dsl::store_intent_ethereum_events;
-    use crate::schema::store_intent_ethereum_events::dsl::*;
-    let _ = diesel::update(store_intent_ethereum_events.filter(intent_id.eq(intent_id_params)))
+    use crate::schema::solana_ethereum_intents::dsl::solana_ethereum_intents;
+    use crate::schema::solana_ethereum_intents::dsl::*;
+    let _ = diesel::update(solana_ethereum_intents.filter(intent_id.eq(intent_id_params)))
         .set((
             winner_solver.eq(winner_solver_params), 
             is_solved.eq(true),
@@ -171,10 +171,11 @@ pub fn store_solana_events(
                 log::info!("UpdateAuctionData: {:?}", result);
                 let e = e2;
 
-                use crate::schema::solana_intents::dsl::solana_intents;
-                let result = diesel::update(solana_intents.filter(intent_id.eq(e.intent_id)))
+                let amount_out_var: i64 = e.amount_out.parse::<i64>().unwrap_or(0);
+                use crate::schema::solana_ethereum_intents::dsl::solana_ethereum_intents;
+                let result = diesel::update(solana_ethereum_intents.filter(intent_id.eq(e.intent_id)))
                     .set((
-                        amount_out.eq(e.amount_out),
+                        amount_out.eq(amount_out_var),
                         winner_solver.eq(e.winner_solver),
                     ))
                     .execute(connection);
@@ -205,8 +206,8 @@ pub fn store_solana_events(
                 log::info!("SendFundsToUser: {:?}", result);
 
                 let e = e2;
-                use crate::schema::solana_intents::dsl::solana_intents;
-                let result = diesel::update(solana_intents.filter(intent_id.eq(e.intent.intent_id)))
+                use crate::schema::solana_ethereum_intents::dsl::solana_ethereum_intents;
+                let result = diesel::update(solana_ethereum_intents.filter(intent_id.eq(e.intent.intent_id)))
                     .set((
                         is_solved.eq(true),
                     ))
@@ -237,8 +238,11 @@ pub fn store_solana_events(
                 log::info!("StoreIntent: {:?}", result);
 
                 let e = e2;
-                use crate::schema::solana_intents::dsl::solana_intents;
-                let solana_intents_item = crate::models::SolanaIntents {
+
+                use crate::schema::solana_ethereum_intents::dsl::solana_ethereum_intents;
+                //parse into u64
+                let amount_out_var: i64 = e.intent.amount_out.parse::<i64>().unwrap_or(0);
+                let solana_intents_item = crate::models::SolanaEthIntents {
                     id: 0,
                     intent_id: e.intent.intent_id,
                     user_in: e.intent.user_in.to_string(),
@@ -246,7 +250,7 @@ pub fn store_solana_events(
                     token_in: e.intent.token_in.to_string(),
                     amount_in: e.intent.amount_in as i64,
                     token_out: e.intent.token_out.to_string(),
-                    amount_out: e.intent.amount_out,
+                    amount_out: amount_out_var,
                     winner_solver: e.intent.winner_solver,
                     creation_timestamp_in_sec: e.intent.creation_timestamp_in_sec as i64,
                     timeout_timestamp_in_sec: e.intent.timeout_timestamp_in_sec as i64,
@@ -254,8 +258,14 @@ pub fn store_solana_events(
                     transaction_hash: transaction_hash_params.clone(),
                     is_cancelled: false,
                     is_solved: false,
+                    cancelled_timestamp_in_sec: None,
+                    solved_timestamp_in_sec: None,
+                    solver_transfer_data_winner_solver: None,
+                    solver_transfer_data_token: None,
+                    solver_transfer_data_user: None,
+                    solver_transfer_data_amount: None,
                 };
-                let result = diesel::insert_into(solana_intents)
+                let result = diesel::insert_into(solana_ethereum_intents)
                     .values(solana_intents_item)
                     .execute(connection);
                 log::info!("StoreIntent: {:?}", result);
@@ -267,8 +277,8 @@ pub fn store_solana_events(
                     continue;
                 }
                 let intent_id_data = intent_id_data[0].to_string();
-                use crate::schema::solana_intents::dsl::solana_intents;
-                let result = diesel::update(solana_intents.filter(intent_id.eq(intent_id_data)))
+                use crate::schema::solana_ethereum_intents::dsl::solana_ethereum_intents;
+                let result = diesel::update(solana_ethereum_intents.filter(intent_id.eq(intent_id_data)))
                     .set((
                         is_solved.eq(true),
                     ))
