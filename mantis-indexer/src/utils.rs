@@ -34,6 +34,39 @@ pub fn store_eth_event(
         .execute(connection);
 }
 
+//event CrossChainMsgSolver(uint intentId, string winnerSolver, string token, address user, uint amount);
+pub fn store_eth_event_cross_chain_msg_solver(
+    // event: IntentStoreEthereumEvents,
+    intent_id_params: String,
+    winner_solver_params: String,
+    token_params: String,
+    user_params: String,
+    connection: &mut PgConnection,
+) {
+    use crate::schema::store_intent_ethereum_events::dsl::store_intent_ethereum_events;
+    use crate::schema::store_intent_ethereum_events::dsl::*;
+    let _ = diesel::update(store_intent_ethereum_events.filter(intent_id.eq(intent_id_params)))
+        .set((
+            winner_solver.eq(winner_solver_params.clone()), 
+            is_solved.eq(true),
+            single_domain.eq(true),
+            solver_transfer_data_winner_solver.eq(winner_solver_params),
+            solver_transfer_data_token.eq(token_params),
+            solver_transfer_data_user.eq(user_params),
+            solver_transfer_data_amount.eq(0), //todo
+            // creation_timestamp_in_sec.eq(event.creation_timestamp_in_sec), 
+            // timeout_timestamp_in_sec.eq(event.timeout_timestamp_in_sec), 
+            // single_domain.eq(event.single_domain), 
+            // solver_transfer_data_winner_solver.eq(event.solver_transfer_data_winner_solver), 
+            // solver_transfer_data_token.eq(event.solver_transfer_data_token), 
+            // solver_transfer_data_user.eq(event.solver_transfer_data_user), 
+            // solver_transfer_data_amount.eq(event.solver_transfer_data_amount)
+        ))
+        .execute(connection);
+}
+
+
+
 pub fn update_eth_event(
     // event: IntentStoreEthereumEvents,
     intent_id_params: String,
@@ -57,6 +90,29 @@ pub fn update_eth_event(
             token_out.eq(token_out_params),
             amount_out.eq(amount_out_params),
             winner_solver.eq(winner_solver_params), 
+            // creation_timestamp_in_sec.eq(event.creation_timestamp_in_sec), 
+            // timeout_timestamp_in_sec.eq(event.timeout_timestamp_in_sec), 
+            // single_domain.eq(event.single_domain), 
+            // solver_transfer_data_winner_solver.eq(event.solver_transfer_data_winner_solver), 
+            // solver_transfer_data_token.eq(event.solver_transfer_data_token), 
+            // solver_transfer_data_user.eq(event.solver_transfer_data_user), 
+            // solver_transfer_data_amount.eq(event.solver_transfer_data_amount)
+        ))
+        .execute(connection);
+}
+
+pub fn update_eth_event_send_funds_to_user_event(
+    // event: IntentStoreEthereumEvents,
+    intent_id_params: String,
+    winner_solver_params: String,
+    connection: &mut PgConnection,
+) {
+    use crate::schema::store_intent_ethereum_events::dsl::store_intent_ethereum_events;
+    use crate::schema::store_intent_ethereum_events::dsl::*;
+    let _ = diesel::update(store_intent_ethereum_events.filter(intent_id.eq(intent_id_params)))
+        .set((
+            winner_solver.eq(winner_solver_params), 
+            is_solved.eq(true),
             // creation_timestamp_in_sec.eq(event.creation_timestamp_in_sec), 
             // timeout_timestamp_in_sec.eq(event.timeout_timestamp_in_sec), 
             // single_domain.eq(event.single_domain), 

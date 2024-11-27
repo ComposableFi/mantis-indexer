@@ -6,6 +6,7 @@ pub mod ethereum_chain {
     use crate::models::IntentStoreEthereumEvents;
     use crate::utils::store_eth_event;
     use crate::utils::update_eth_event;
+    use crate::utils::update_eth_event_send_funds_to_user_event;
     use crate::ESCROW_SC_ETHEREUM;
     use crate::ESCROW_SC_SOLANA;
     use alloy_primitives::hex;
@@ -332,6 +333,7 @@ pub mod ethereum_chain {
                                         id: 0,
                                         intent_id: funds_escrowed.intentId.to_string(),
                                         is_cancelled: false,
+                                        is_solved: false,
                                         user_in: intent.src_user.clone().to_string(),
                                         user_out: intent.dst_user.clone(),
                                         token_in: intent.token_in.clone().to_string(),
@@ -341,6 +343,8 @@ pub mod ethereum_chain {
                                         winner_solver: intent.dst_user,
                                         creation_timestamp_in_sec: 0,
                                         timeout_timestamp_in_sec: intent.timeout.as_u64() as i64,
+                                        cancelled_timestamp_in_sec: None,
+                                        solved_timestamp_in_sec: None,
                                         single_domain: false,
                                         solver_transfer_data_winner_solver: None,
                                         solver_transfer_data_token: None,
@@ -372,7 +376,10 @@ pub mod ethereum_chain {
 
                                 let send_funds_to_user_event = fetch_event::<SendFundsToUserEvent>(&topic, data.clone(), SEND_FUNDS_TO_USER_EVENT)?;
                                 if let Some(send_funds_to_user_event) = send_funds_to_user_event{
-                                    //store into db
+                                    update_eth_event_send_funds_to_user_event(send_funds_to_user_event.intent_id.to_string(),
+                                    send_funds_to_user_event.winnerSolver.clone().to_string(),
+                                    connection
+                                    );
                                     continue;
                                 }
 
