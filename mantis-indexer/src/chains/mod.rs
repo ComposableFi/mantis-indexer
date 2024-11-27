@@ -1,6 +1,5 @@
 pub mod ethereum;
 pub mod solana;
-pub mod solana_cancel_intent;
 
 use crate::env;
 use crate::ethereum::ethereum_chain::get_current_block_number_ethereum;
