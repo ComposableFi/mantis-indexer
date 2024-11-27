@@ -161,6 +161,7 @@ pub fn store_solana_events(
                     .execute(connection);
             }
             Event::UpdateAuctionData(e) => {
+                let e2 = e.clone();
                 let update_auction_data = crate::models::UpdateAuctionDataSolanaEvents {
                     id: 0,
                     intent_id: e.intent_id,
@@ -171,6 +172,15 @@ pub fn store_solana_events(
                 use crate::schema::update_auction_data_solana_events::dsl::update_auction_data_solana_events;
                 let _ = diesel::insert_into(update_auction_data_solana_events)
                     .values(&update_auction_data)
+                    .execute(connection);
+                let e = e2;
+
+                use crate::schema::solana_intents::dsl::solana_intents;
+                let _ = diesel::update(solana_intents.filter(intent_id.eq(e.intent_id)))
+                    .set((
+                        amount_out.eq(e.amount_out),
+                        winner_solver.eq(e.winner_solver),
+                    ))
                     .execute(connection);
             }
             Event::SendFundsToUser(e) => {
