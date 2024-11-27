@@ -1,5 +1,5 @@
 use diesel::{pg::PgConnection, Connection};
-use dotenvy::dotenv;
+// use dotenvy::dotenv;
 use std::env;
 
 use diesel::prelude::*;
@@ -8,16 +8,16 @@ use bridge_escrow::events::Event;
 use crate::models::IntentStoreEthereumEvents;
 
 /// Setup logging to display on the console
-pub fn setup_logging(log_level: log::LevelFilter) {
-    env_logger::builder()
-        .filter_level(log_level)
-        .format_timestamp(None)
-        .init();
-}
+// pub fn setup_logging(log_level: log::LevelFilter) {
+//     env_logger::builder()
+//         .filter_level(log_level)
+//         .format_timestamp(None)
+//         .init();
+// }
 
 /// Establishes connection with the database
 pub fn establish_connection() -> PgConnection {
-    dotenv().ok();
+    // dotenv().ok();
 
     let database_url = env::var("GUEST_CHAIN_EXPLORER").expect("DATABASE_URL must be set");
     PgConnection::establish(&database_url)
