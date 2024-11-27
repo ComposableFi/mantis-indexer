@@ -65,6 +65,21 @@ pub fn store_eth_event_cross_chain_msg_solver(
         .execute(connection);
 }
 
+//this is basicly cancel intent
+pub fn store_eth_event_cross_chain_msg_user(
+    // event: IntentStoreEthereumEvents,
+    intent_id_params: String,
+    connection: &mut PgConnection,
+) {
+    use crate::schema::store_intent_ethereum_events::dsl::store_intent_ethereum_events;
+    use crate::schema::store_intent_ethereum_events::dsl::*;
+    let _ = diesel::update(store_intent_ethereum_events.filter(intent_id.eq(intent_id_params)))
+        .set((
+            is_cancelled.eq(true),
+        ))
+        .execute(connection);
+}
+
 
 
 pub fn update_eth_event(

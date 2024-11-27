@@ -5,6 +5,8 @@ pub mod ethereum_chain {
     use crate::env;
     use crate::models::IntentStoreEthereumEvents;
     use crate::utils::store_eth_event;
+    use crate::utils::store_eth_event_cross_chain_msg_solver;
+    use crate::utils::store_eth_event_cross_chain_msg_user;
     use crate::utils::update_eth_event;
     use crate::utils::update_eth_event_send_funds_to_user_event;
     use crate::ESCROW_SC_ETHEREUM;
@@ -315,12 +317,22 @@ pub mod ethereum_chain {
                                 let cross_chain_msg_solver = fetch_event::<CrossChainMsgSolver>(&topic, data.clone(), CROSS_CHAIN_MSG_SOLVER)?;
                                 if let Some(cross_chain_msg_solver) = cross_chain_msg_solver{
                                     //store into db
+                                    store_eth_event_cross_chain_msg_solver(
+                                        cross_chain_msg_solver.intentId.to_string(),
+                                        cross_chain_msg_solver.winnerSolver,
+                                        cross_chain_msg_solver.token,
+                                        cross_chain_msg_solver.user.to_string(),
+                                        connection
+                                    );
                                     continue;
                                 }
 
                                 let cross_chain_msg_user = fetch_event::<CrossChainMsgUser>(&topic, data.clone(), CROSS_CHAIN_MSG_USER)?;
                                 if let Some(cross_chain_msg_user) = cross_chain_msg_user{
-                                    //store into db
+                                    store_eth_event_cross_chain_msg_user(
+                                        cross_chain_msg_user.intentId.to_string(),
+                                        connection
+                                    );
                                     continue;
                                 }
 
@@ -328,7 +340,6 @@ pub mod ethereum_chain {
                                 if let Some(funds_escrowed) = funds_escrowed{
                                     let intent_id = U256::from_dec_str(&funds_escrowed.intentId.to_string()).unwrap();
                                     let intent = get_intent_info(client.clone(), intent_id).await;
-                                    //let insert into db
                                     let db_eth_intent = IntentStoreEthereumEvents {
                                         id: 0,
                                         intent_id: funds_escrowed.intentId.to_string(),
@@ -358,7 +369,6 @@ pub mod ethereum_chain {
 
                                 let update_intent = fetch_event::<UpdateIntent>(&topic, data.clone(), FUNDS_ESCROWED)?;
                                 if let Some(update_intent) = update_intent{
-                                    //store into db
                                     let intent_id = U256::from_dec_str(&update_intent.intentId.to_string()).unwrap();
                                     let intent = get_intent_info(client.clone(), intent_id).await;
                                     update_eth_event(update_intent.intentId.to_string(),
