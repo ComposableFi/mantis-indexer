@@ -260,7 +260,7 @@ pub fn store_solana_events(
             Event::OnTimeout(e) => {
                 let timeout_event = crate::models::OnTimeoutSolanaEvents {
                     id: 0,
-                    intent_id: e.intent_id,
+                    intent_id: e.intent_id.clone(),
                     token_mint: e.token_mint,
                     amount: e.amount as i64,
                     transaction_hash: transaction_hash_params.clone(),
@@ -269,7 +269,9 @@ pub fn store_solana_events(
                 let result = diesel::insert_into(on_timeout_solana_events)
                     .values(&timeout_event)
                     .execute(connection);
+                println!("OnTimeout intent_id: {:?}", e.intent_id);
                 log::info!("OnTimeout: {:?}", result);
+                println!("OnTimeout: {:?}", result);
             }
             Event::UpdateAuctionData(e) => {
                 let e2 = e.clone();
@@ -285,6 +287,7 @@ pub fn store_solana_events(
                     .values(&update_auction_data)
                     .execute(connection);
                 log::info!("UpdateAuctionData: {:?}", result);
+                println!("UpdateAuctionData: {:?}", result);
                 let e = e2;
 
                 let amount_out_var: i64 = e.amount_out.parse::<i64>().unwrap_or(0);
@@ -296,6 +299,7 @@ pub fn store_solana_events(
                     ))
                     .execute(connection);
                 log::info!("UpdateAuctionData: {:?}", result);
+                println!("UpdateAuctionData: {:?}", result);
             }
             Event::SendFundsToUser(e) => {
                 let e2 = e.clone();
@@ -320,6 +324,7 @@ pub fn store_solana_events(
                     .execute(connection);
 
                 log::info!("SendFundsToUser: {:?}", result);
+                println!("SendFundsToUser: {:?}", result);
 
                 let e = e2;
                 use crate::schema::solana_ethereum_intents::dsl::solana_ethereum_intents;
@@ -331,6 +336,7 @@ pub fn store_solana_events(
                     ))
                     .execute(connection);
                 log::info!("SendFundsToUser: {:?}", result);
+                println!("SendFundsToUser: {:?}", result);
             }
             Event::StoreIntent(e) => {
                 let e2 = e.clone();
@@ -354,6 +360,7 @@ pub fn store_solana_events(
                     .values(&store_intent_solana_data)
                     .execute(connection);
                 log::info!("StoreIntent: {:?}", result);
+                println!("StoreIntent: {:?}", result);
 
                 let e = e2;
 
@@ -388,11 +395,13 @@ pub fn store_solana_events(
                     .values(solana_intents_item)
                     .execute(connection);
                 log::info!("StoreIntent: {:?}", result);
+                println!("StoreIntent: {:?}", result);
             },
             Event::SendFundsToUserCrossChain(e) => {
                 let intent_id_data = e.memo.split(",").collect::<Vec<&str>>();
                 if intent_id_data.len() < 1{
                     log::info!("No intent_id found in SendFundsToUserCrossChain: {:?}", e.memo);
+                    println!("No intent_id found in SendFundsToUserCrossChain: {:?}", e.memo);
                     continue;
                 }
                 let intent_id_data = intent_id_data[0].to_string();
@@ -405,6 +414,7 @@ pub fn store_solana_events(
                     ))
                     .execute(connection);
                 log::info!("SendFundsToUserCrossChain: {:?}", result);
+                println!("SendFundsToUserCrossChain: {:?}", result);
             },
             _ => {}
         }
