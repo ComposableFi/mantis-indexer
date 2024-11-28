@@ -100,6 +100,18 @@ pub fn get_eth_solana_intents(
     return result;
 }
 
+pub fn get_intent_by_id(
+    intent_id_params: String,
+    connection: &mut PgConnection,
+) -> Vec<SolanaEthIntents> {
+    use crate::schema::solana_ethereum_intents::dsl::solana_ethereum_intents;
+    let result = solana_ethereum_intents
+        .filter(intent_id.eq(intent_id_params))
+        .load::<SolanaEthIntents>(connection)
+        .expect("Error loading solana_ethereum_intents");
+    return result;
+}
+
 pub fn store_eth_event(
     event: SolanaEthIntents,
     connection: &mut PgConnection,
