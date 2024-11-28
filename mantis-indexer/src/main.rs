@@ -6,7 +6,7 @@ use ethereum::ethereum_chain::ethereum_listening;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use utoipa_swagger_ui::SwaggerUi;
-use std::env;
+use std::{env, result};
 use std::sync::Arc;
 use tokio::net::TcpListener;
 use tokio::sync::broadcast;
@@ -24,24 +24,123 @@ use crate::chains::*;
 mod tests;
 
 #[derive(Serialize, Deserialize, Clone, Debug, ToSchema)]
-pub struct IntentResp{
+pub struct IntentResp {
+    pub data: Vec<Intent>,
+}
 
+#[derive(Serialize, Deserialize, Clone, Debug, ToSchema)]
+pub struct Intent{
+    pub id: i32,
+    pub intent_id: String,
+    pub is_cancelled: bool,
+    pub is_solved: bool,
+    pub user_in: String,
+    pub user_out: String,
+    pub token_in: String,
+    pub amount_in: i64,
+    pub token_out: String,
+    pub amount_out: i64,
+    pub winner_solver: String,
+    pub creation_timestamp_in_sec: i64,
+    pub timeout_timestamp_in_sec: i64,
+    pub cancelled_timestamp_in_sec: Option<i64>,
+    pub solved_timestamp_in_sec: Option<i64>,
+    pub single_domain: bool,
+    pub transaction_hash: String,
+    pub chain_id: i64,
+    pub status: u8, // 0 = Pending, 1 = Timeout, 2 = Cancelled by User, 3 = Solved
 }
 
 
-#[utoipa::path(get, path = "/api/domain/getintents/{limit}", params(
-    ("limit", description = "123456")
-),
-responses((status = 200, description = "{ 'status' : 'ok', 'data' : 'Intent object', 'message': '' }", body = IntentResp)))]
-pub async fn get_intents(limit: web::Path<u32>) -> impl Responder {
+#[derive(Deserialize, Serialize)]
+pub struct GetIntentsQuery {
+    pub search: Option<String>,                 // Optional search term
+    pub period: Option<u8>,      // Optional period filter
+    pub chain: Option<u8>,  // Optional chain filter
+    pub limit: Option<u32>,                     // Optional limit
+    pub page: Option<u32>,                      // Optional page
+}
+
+
+#[utoipa::path(
+    get,
+    path = "/api/domain/getintents", 
+    params(
+        ("search" = String, Query, description = "Search term to filter intents"),
+        ("period" = u8, Query, description = "Period filter, 0 = All, 1 = Today, 2 = Last 7 days, 3 = Last 30 days"),
+        ("chain" = u8, Query, description = "Chain filter, 0 = All, 1 = Ethereum, 2 = Solana"),
+        ("limit" = u32, Query, description = "Limit the number of results"),
+        ("page" = u32, Query, description = "Pagination page number")
+    ),
+    responses(
+        (status = 200, description = "Successful response", body = IntentResp),
+        (status = 400, description = "Invalid request parameters")
+    )
+)]
+pub async fn get_intents(query: web::Query<GetIntentsQuery>,
+) -> impl Responder {
     let connection = &mut crate::utils::establish_connection();
-    let x = IntentResp {};
+    let query_params = query.into_inner();
+    let search = query_params.search.unwrap_or_else(|| "".to_string());
+    let period = query_params.period.unwrap_or(0); // Default period if not provided
+    let chain = query_params.chain.unwrap_or(0); // Default chain if not provided
+    let limit = query_params.limit.unwrap_or(10); // Default limit if not provided
+    let page = query_params.page.unwrap_or(1);    // Default page if not provided
+
+    let result = utils::get_eth_solana_intents(search, 
+        period.into(), 
+        chain.into(), 
+        limit, 
+        page, 
+        connection);
+    let mut ret = vec![];
+    for i in result {
+        let current_time = chrono::Utc::now().timestamp();
+        let mut status = if i.is_cancelled {
+            2
+        } else if i.is_solved {
+            3
+        } else if i.timeout_timestamp_in_sec > current_time{
+            //check if pending but maybe expired
+            1
+        }
+        else {
+            0
+        };
+        
+        
+        let ret_item = Intent{
+            id: i.id,
+            intent_id: i.intent_id,
+            is_cancelled: i.is_cancelled,
+            is_solved: i.is_solved,
+            user_in: i.user_in,
+            user_out: i.user_out,
+            token_in: i.token_in,
+            amount_in: i.amount_in,
+            token_out: i.token_out,
+            amount_out: i.amount_out,
+            winner_solver: i.winner_solver,
+            creation_timestamp_in_sec: i.creation_timestamp_in_sec,
+            timeout_timestamp_in_sec: i.timeout_timestamp_in_sec,
+            cancelled_timestamp_in_sec: i.cancelled_timestamp_in_sec,
+            solved_timestamp_in_sec: i.solved_timestamp_in_sec,
+            single_domain: i.single_domain,
+            transaction_hash: i.transaction_hash,
+            chain_id: i.chain_id,
+            status: status
+        };
+        ret.push(ret_item);
+    }
+    let x = IntentResp{
+        data: ret
+    };
+
     HttpResponse::Ok().body(serde_json::to_string(&x).unwrap())
 }
 
-#[tokio::main]
-// #[actix_web::main]
-async fn main() {
+// #[tokio::main]
+async fn main2() {
     dotenv::dotenv().ok();
     init_system().await;
 
@@ -73,8 +172,8 @@ async fn main() {
 }
 
 // #[tokio::main]
-// #[actix_web::main]
-async fn main2() -> std::io::Result<()> {
+#[actix_web::main]
+async fn main() -> std::io::Result<()> {
     dotenv::dotenv().ok();
     init_system().await;
 
@@ -106,6 +205,7 @@ async fn main2() -> std::io::Result<()> {
         ),
         components(
             schemas(IntentResp),
+            schemas(Intent),
         ),
         tags(
             (name = "todo", description = "Todo management endpoints.")
@@ -116,7 +216,7 @@ async fn main2() -> std::io::Result<()> {
     let openapi = ApiDoc::openapi();
     HttpServer::new(move || {
         App::new()
-            .service(web::resource("/api/domain/getintents/{limit}").route(web::get().to(get_intents)))
+            .service(web::resource("/api/domain/getintents").route(web::get().to(get_intents)))
             .service(
                 SwaggerUi::new("/swagger-ui/{_:.*}").url("/api-docs/openapi.json", openapi.clone()),
             )

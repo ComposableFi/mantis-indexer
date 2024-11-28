@@ -7,14 +7,7 @@ use bridge_escrow::events::Event;
 
 use crate::models::SolanaEthIntents;
 use crate::schema::solana_ethereum_intents::dsl::*;
-
-/// Setup logging to display on the console
-// pub fn setup_logging(log_level: log::LevelFilter) {
-//     env_logger::builder()
-//         .filter_level(log_level)
-//         .format_timestamp(None)
-//         .init();
-// }
+use serde::{Deserialize, Serialize};
 
 /// Establishes connection with the database
 pub fn establish_connection() -> PgConnection {
@@ -25,7 +18,8 @@ pub fn establish_connection() -> PgConnection {
         .unwrap_or_else(|_| panic!("Error connecting to {}", database_url))
 }
 
-#[derive(PartialEq, Eq, Debug)]
+
+#[derive(PartialEq, Eq, Debug, Serialize, Deserialize, utoipa::ToSchema)]
 pub enum PeriodEnum {
     All,
     OneDay,
@@ -33,19 +27,58 @@ pub enum PeriodEnum {
     OneMonth
 }
 
-#[derive(PartialEq, Eq, Debug)]
+// Implementing conversion from `u8` to `PeriodEnum`
+impl From<u8> for PeriodEnum {
+    fn from(value: u8) -> Self {
+        match value {
+            0 => PeriodEnum::All,
+            1 => PeriodEnum::OneDay,
+            2 => PeriodEnum::OneWeek,
+            3 => PeriodEnum::OneMonth,
+            _ => panic!("Invalid value for PeriodEnum"), // Handle invalid value
+        }
+    }
+}
+
+// Implementing conversion from `PeriodEnum` to `u8`
+impl Into<u8> for PeriodEnum {
+    fn into(self) -> u8 {
+        self as u8 // This works because we annotated the enum with `#[repr(u8)]`
+    }
+}
+
+#[derive(PartialEq, Eq, Debug, Serialize, Deserialize, utoipa::ToSchema)]
 pub enum ChainSearchEnum {
     Ethereum,
     Solana,
     All
 }
 
+// Implementing conversion from `u8` to `ChainSearchEnum`
+impl From<u8> for ChainSearchEnum {
+    fn from(value: u8) -> Self {
+        match value {
+            0 => ChainSearchEnum::All,
+            1 => ChainSearchEnum::Ethereum,
+            2 => ChainSearchEnum::Solana,
+            _ => panic!("Invalid value for ChainSearchEnum"), // Handle invalid value
+        }
+    }
+}
+
+// Implementing conversion from `ChainSearchEnum` to `u8`
+impl Into<u8> for ChainSearchEnum {
+    fn into(self) -> u8 {
+        self as u8 // This works because we annotated the enum with `#[repr(u8)]`
+    }
+}
+
 pub fn get_eth_solana_intents(
     search_params: String,
     period_params: PeriodEnum,
     chain_search_params: ChainSearchEnum,
-    limit_params: i64,
-    page_params: i64,
+    limit_params: u32,
+    page_params: u32,
     connection: &mut PgConnection,
 ) -> Vec<SolanaEthIntents> {
     
@@ -93,8 +126,8 @@ pub fn get_eth_solana_intents(
         // Query the database
     let result = query
         .order(creation_timestamp_in_sec.desc())
-        .offset(offset_params)             // Skip `n` rows
-        .limit(limit_params)               // Fetch `x` rows
+        .offset(offset_params.into())             // Skip `n` rows
+        .limit(limit_params.into())               // Fetch `x` rows
         .load::<SolanaEthIntents>(connection) // Execute query
         .expect("Error loading solana_ethereum_intents");
     return result;
