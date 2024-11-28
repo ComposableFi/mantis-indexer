@@ -25,6 +25,87 @@ pub fn establish_connection() -> PgConnection {
         .unwrap_or_else(|_| panic!("Error connecting to {}", database_url))
 }
 
+#[derive(PartialEq, Eq, Debug)]
+pub enum PeriodEnum {
+    All,
+    OneDay,
+    OneWeek,
+    OneMonth
+}
+
+#[derive(PartialEq, Eq, Debug)]
+pub enum ChainSearchEnum {
+    Ethereum,
+    Solana,
+    All
+}
+
+pub fn get_eth_solana_intents(
+    search_params: String,
+    intent_id_params: String,
+    period_params: PeriodEnum,
+    chain_search_params: ChainSearchEnum,
+    limit_params: i64,
+    page_params: i64,
+    connection: &mut PgConnection,
+) -> Vec<SolanaEthIntents> {
+    
+    use crate::schema::solana_ethereum_intents::dsl::solana_ethereum_intents;
+    //use page and limit to skip and load only the required amount
+    // let result = solana_ethereum_intents
+    //     .filter(intent_id.eq(intent_id_params.clone()))
+    //     // .limit(limit_params)
+    //     .load::<SolanaEthIntents>(connection)
+    //     .expect("Error loading solana_ethereum_intents");
+
+    let offset_params = (page_params - 1) * limit_params;
+
+    // Start building the query
+    let mut query = solana_ethereum_intents.into_boxed(); // Use `into_boxed` for dynamic filtering
+
+    // Filter out records where intent_id is empty
+    query = query.filter(intent_id.ne(""));
+
+    // Add search filters if `search_params` is not empty
+    if !search_params.is_empty() {
+        query = query.filter(
+            intent_id.eq(&search_params)
+                .or(user_in.eq(&search_params))
+                .or(transaction_hash.eq(&search_params)),
+        );
+    }
+
+    if period_params != PeriodEnum::All {
+        let current_time = chrono::Utc::now().timestamp();
+        let start_time = match period_params {
+            PeriodEnum::OneDay => current_time - 24 * 60 * 60,
+            PeriodEnum::OneWeek => current_time - 7 * 24 * 60 * 60,
+            PeriodEnum::OneMonth => current_time - 30 * 24 * 60 * 60,
+            _ => current_time,
+        };
+        query = query.filter(creation_timestamp_in_sec.ge(start_time));
+    }
+
+    // if chain_search_params != ChainSearchEnum::All {
+    //     let chain_search = match chain_search_params {
+    //         ChainSearchEnum::Ethereum => "ethereum",
+    //         ChainSearchEnum::Solana => "solana",
+    //         _ => "",
+    //     };
+    //     query = query.filter(token_in.eq(chain_search).or(token_out.eq(chain_search)));
+    // }
+    
+
+        // Query the database
+    let result = query
+        .order(creation_timestamp_in_sec.desc())
+        .offset(offset_params)             // Skip `n` rows
+        .limit(limit_params)               // Fetch `x` rows
+        .load::<SolanaEthIntents>(connection) // Execute query
+        .expect("Error loading solana_ethereum_intents");
+    return result;
+}
+
 pub fn store_eth_event(
     event: SolanaEthIntents,
     connection: &mut PgConnection,
