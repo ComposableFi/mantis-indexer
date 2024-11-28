@@ -242,24 +242,28 @@ async fn main() -> std::io::Result<()> {
     dotenv::dotenv().ok();
     init_system().await;
 
-    // let (tx, _rx) = broadcast::channel(50);
-    // let tx = Arc::new(tx);
+    let port = std::env::var("PORT").unwrap_or("8080".to_string()).parse().unwrap();
 
-    // let tx_clone = Arc::clone(&tx);
-    // let handle0 = tokio::spawn(async {
-    //     match ethereum_listening("solana", tx_clone).await {
-    //         Ok(_) => println!("Ethereum listening finished"),
-    //         Err(e) => panic!("Ethereum listening failed with error: {}", e),
-    //     }
-    // });
+    let address = std::env::var("ADDRESS").unwrap_or("0.0.0.0".to_string());
 
-    // let tx_clone = Arc::clone(&tx);
-    // let handle1 = tokio::spawn(async {
-    //     match solana_listening(tx_clone).await {
-    //         Ok(_) => println!("Solana listening finished"),
-    //         Err(e) => panic!("Solana listening failed with error: {}", e),
-    //     }
-    // });
+    let (tx, _rx) = broadcast::channel(50);
+    let tx = Arc::new(tx);
+
+    let tx_clone = Arc::clone(&tx);
+    let handle0 = tokio::spawn(async {
+        match ethereum_listening("solana", tx_clone).await {
+            Ok(_) => println!("Ethereum listening finished"),
+            Err(e) => panic!("Ethereum listening failed with error: {}", e),
+        }
+    });
+
+    let tx_clone = Arc::clone(&tx);
+    let handle1 = tokio::spawn(async {
+        match solana_listening(tx_clone).await {
+            Ok(_) => println!("Solana listening finished"),
+            Err(e) => panic!("Solana listening failed with error: {}", e),
+        }
+    });
 
     
 
@@ -288,7 +292,8 @@ async fn main() -> std::io::Result<()> {
                 SwaggerUi::new("/swagger-ui/{_:.*}").url("/api-docs/openapi.json", openapi.clone()),
             )
     })
-    .bind(("127.0.0.1", 8080))?
+    // .bind(("127.0.0.1", 8080))?
+    .bind((address, port))?
     .run()
     .await
 
