@@ -5,7 +5,7 @@ use std::env;
 use diesel::prelude::*;
 use bridge_escrow::events::Event;
 
-use crate::models::SolanaEthIntents;
+use crate::models::{SelectSolanaEthIntents, SolanaEthIntents};
 use crate::schema::solana_ethereum_intents::dsl::*;
 use serde::{Deserialize, Serialize};
 
@@ -80,7 +80,7 @@ pub fn get_eth_solana_intents(
     limit_params: u32,
     page_params: u32,
     connection: &mut PgConnection,
-) -> Vec<SolanaEthIntents> {
+) -> Vec<SelectSolanaEthIntents> {
     
     use crate::schema::solana_ethereum_intents::dsl::solana_ethereum_intents;
 
@@ -133,7 +133,7 @@ pub fn get_eth_solana_intents(
         .order(creation_timestamp_in_sec.desc())
         .offset(offset_params.into())             // Skip `n` rows
         .limit(limit_params.into())               // Fetch `x` rows
-        .load::<SolanaEthIntents>(connection) // Execute query
+        .load::<SelectSolanaEthIntents>(connection) // Execute query
         .expect("Error loading solana_ethereum_intents");
     return result;
 }
@@ -141,11 +141,11 @@ pub fn get_eth_solana_intents(
 pub fn get_intent_by_id(
     intent_id_params: String,
     connection: &mut PgConnection,
-) -> Vec<SolanaEthIntents> {
+) -> Vec<SelectSolanaEthIntents> {
     use crate::schema::solana_ethereum_intents::dsl::solana_ethereum_intents;
     let result = solana_ethereum_intents
         .filter(intent_id.eq(intent_id_params))
-        .load::<SolanaEthIntents>(connection)
+        .load::<SelectSolanaEthIntents>(connection)
         .expect("Error loading solana_ethereum_intents");
     return result;
 }
@@ -259,7 +259,6 @@ pub fn store_solana_events(
         match i{
             Event::OnTimeout(e) => {
                 let timeout_event = crate::models::OnTimeoutSolanaEvents {
-                    id: 0,
                     intent_id: e.intent_id.clone(),
                     token_mint: e.token_mint,
                     amount: e.amount as i64,
@@ -280,7 +279,6 @@ pub fn store_solana_events(
             Event::UpdateAuctionData(e) => {
                 let e2 = e.clone();
                 let update_auction_data = crate::models::UpdateAuctionDataSolanaEvents {
-                    id: 0,
                     intent_id: e.intent_id,
                     amount_out: e.amount_out,
                     winner_solver: e.winner_solver,
@@ -316,7 +314,6 @@ pub fn store_solana_events(
             Event::SendFundsToUser(e) => {
                 let e2 = e.clone();
                 let send_funds_to_user_solana_data = crate::models::SendFundsToUserSolanaEvents {
-                    id: 0,
                     intent_id: e.intent.intent_id,
                     user_in: e.intent.user_in.to_string(),
                     user_out: e.intent.user_out,
@@ -361,7 +358,6 @@ pub fn store_solana_events(
             Event::StoreIntent(e) => {
                 let e2 = e.clone();
                 let store_intent_solana_data = crate::models::IntentStoreSolanaEvents {
-                    id: 0,
                     intent_id: e.intent.intent_id.clone(),
                     user_in: e.intent.user_in.to_string(),
                     user_out: e.intent.user_out,
@@ -392,7 +388,6 @@ pub fn store_solana_events(
                 //parse into u64
                 let amount_out_var: i64 = e.intent.amount_out.parse::<i64>().unwrap_or(0);
                 let solana_intents_item = crate::models::SolanaEthIntents {
-                    id: 0,
                     intent_id: e.intent.intent_id.clone(),
                     user_in: e.intent.user_in.to_string(),
                     user_out: e.intent.user_out,

@@ -349,7 +349,6 @@ pub mod ethereum_chain {
                                     let intent_id = U256::from_dec_str(&funds_escrowed.intentId.to_string()).unwrap();
                                     let intent = get_intent_info(client.clone(), intent_id).await;
                                     let db_eth_intent = SolanaEthIntents {
-                                        id: 0,
                                         intent_id: funds_escrowed.intentId.to_string(),
                                         is_cancelled: false,
                                         is_solved: false,
