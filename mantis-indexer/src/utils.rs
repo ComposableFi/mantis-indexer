@@ -42,7 +42,6 @@ pub enum ChainSearchEnum {
 
 pub fn get_eth_solana_intents(
     search_params: String,
-    intent_id_params: String,
     period_params: PeriodEnum,
     chain_search_params: ChainSearchEnum,
     limit_params: i64,
@@ -51,12 +50,6 @@ pub fn get_eth_solana_intents(
 ) -> Vec<SolanaEthIntents> {
     
     use crate::schema::solana_ethereum_intents::dsl::solana_ethereum_intents;
-    //use page and limit to skip and load only the required amount
-    // let result = solana_ethereum_intents
-    //     .filter(intent_id.eq(intent_id_params.clone()))
-    //     // .limit(limit_params)
-    //     .load::<SolanaEthIntents>(connection)
-    //     .expect("Error loading solana_ethereum_intents");
 
     let offset_params = (page_params - 1) * limit_params;
 
@@ -86,14 +79,15 @@ pub fn get_eth_solana_intents(
         query = query.filter(creation_timestamp_in_sec.ge(start_time));
     }
 
-    // if chain_search_params != ChainSearchEnum::All {
-    //     let chain_search = match chain_search_params {
-    //         ChainSearchEnum::Ethereum => "ethereum",
-    //         ChainSearchEnum::Solana => "solana",
-    //         _ => "",
-    //     };
-    //     query = query.filter(token_in.eq(chain_search).or(token_out.eq(chain_search)));
-    // }
+    match chain_search_params{
+        ChainSearchEnum::Ethereum => {
+            query = query.filter(chain_id.eq(0));
+        },
+        ChainSearchEnum::Solana => {
+            query = query.filter(chain_id.eq(1));
+        },
+        _ => {}
+    }
     
 
         // Query the database
@@ -345,6 +339,7 @@ pub fn store_solana_events(
                     solver_transfer_data_token: None,
                     solver_transfer_data_user: None,
                     solver_transfer_data_amount: None,
+                    chain_id: 1, //0 for ethereum, 1 for solana
                 };
                 let result = diesel::insert_into(solana_ethereum_intents)
                     .values(solana_intents_item)

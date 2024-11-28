@@ -68,7 +68,8 @@ CREATE TABLE solana_ethereum_intents (
   solver_transfer_data_token VARCHAR NULL,
   solver_transfer_data_user VARCHAR NULL,
   solver_transfer_data_amount BIGINT NULL,
-  transaction_hash VARCHAR NOT NULL
+  transaction_hash VARCHAR NOT NULL,
+  chain_id BIGINT NOT NULL
 );
 
 

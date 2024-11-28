@@ -59,6 +59,7 @@ diesel::table! {
         solver_transfer_data_user -> Nullable<Varchar>,
         solver_transfer_data_amount -> Nullable<Int8>,
         transaction_hash -> Varchar,
+        chain_id -> Int8,
     }
 }
 

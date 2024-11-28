@@ -370,6 +370,7 @@ pub mod ethereum_chain {
                                         solver_transfer_data_user: None,
                                         solver_transfer_data_amount: None,
                                         transaction_hash: tx_hash.to_string(),
+                                        chain_id: 0, //0 for ethereum, 1 for solana
                                     };
                                     store_eth_event(db_eth_intent, connection);
                                     continue;

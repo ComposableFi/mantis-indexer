@@ -86,6 +86,7 @@ pub struct SolanaEthIntents {
     pub solver_transfer_data_user: Option<String>,
     pub solver_transfer_data_amount: Option<i64>,
     pub transaction_hash: String,
+    pub chain_id: i64,
 }
 
 // #[derive(Insertable, Queryable, Selectable, Debug)]
