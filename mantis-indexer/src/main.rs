@@ -209,6 +209,11 @@ async fn main2() {
     dotenv::dotenv().ok();
     init_system().await;
 
+    log::error!("Starting the server");
+    log::info!("Starting the server");
+    log::warn!("Starting the server");
+    log::debug!("Starting the server");
+
     let (tx, _rx) = broadcast::channel(50);
     let tx = Arc::new(tx);
 
@@ -245,6 +250,9 @@ async fn main() -> std::io::Result<()> {
     let port = std::env::var("PORT").unwrap_or("8080".to_string()).parse().unwrap();
 
     let address = std::env::var("ADDRESS").unwrap_or("0.0.0.0".to_string());
+
+    println!("Address: {}", address);
+    println!("Port: {}", port);
 
     let (tx, _rx) = broadcast::channel(50);
     let tx = Arc::new(tx);

@@ -13,6 +13,7 @@ pub mod solana_chain {
     use futures::{SinkExt, StreamExt};
     use reqwest::blocking::Client;
     use serde::{Deserialize, Serialize};
+    use serde_json::Value;
     use solana_client::rpc_config::RpcSendTransactionConfig;
     use solana_sdk::pubkey::Pubkey;
     use solana_sdk::signature::{Keypair, Signer};
@@ -186,8 +187,36 @@ pub mod solana_chain {
                             for log in logs.iter().rev() {
                                 if log.contains("Program data:") && &log.to_string() != &rep_msg && rep_msg.len() != 114 && log.len() > 15 {
                                     let events = get_events_from_logs(vec![log.to_string()]);
+
+                                    let parsed: Result<Value, _> = serde_json::from_str(&text);
+
                                     
-                                    let transaction_hash = log.split("Transaction Signature: ").collect::<Vec<&str>>()[1].to_string();
+                                    let mut transaction_hash = text.to_string();
+                                    if let Ok(parsed) = parsed{
+                                        if let Some(signature) = parsed
+                                        .get("params")
+                                        .and_then(|params| params.get("result"))
+                                        .and_then(|result| result.get("value"))
+                                        .and_then(|value| value.get("signature"))
+                                        .and_then(|sig| sig.as_str())
+                                        {
+                                            transaction_hash = signature.to_string();
+                                        }
+                                        else{
+                                            print!("Failed to get transaction signature");
+                                            print!("Text: {:?}", text);
+                                            log::error!("Failed to get transaction signature");
+                                            log::error!("Text: {:?}", text);
+                                        }
+                                    }
+                                    else {
+                                        print!("Failed to parse JSON");
+                                        print!("Text: {:?}", text);
+                                        log::error!("Failed to parse JSON");
+                                        log::error!("Text: {:?}", text);
+                                    }
+                                    
+                                    // let transaction_hash = log.split("Transaction Signature: ").collect::<Vec<&str>>()[1].to_string();
                                     crate::utils::store_solana_events(events.0, connection, transaction_hash);
                                     continue;
                                 }
