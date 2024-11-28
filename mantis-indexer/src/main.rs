@@ -139,6 +139,71 @@ pub async fn get_intents(query: web::Query<GetIntentsQuery>,
     HttpResponse::Ok().body(serde_json::to_string(&x).unwrap())
 }
 
+
+#[utoipa::path(
+    get,
+    path = "/api/domain/getintent/{id}",
+    params(
+        ("id" = String, Path, description = "The intent ID to fetch")
+    ),
+    responses(
+        (status = 200, description = "Successfully retrieved the intent", body = IntentResp),
+        (status = 404, description = "Intent not found"),
+        (status = 500, description = "Internal server error")
+    )
+)]
+pub async fn get_intent(
+    id: web::Path<String>,   // Extracting intent_id from the URL path
+) -> impl Responder {
+    let connection = &mut crate::utils::establish_connection();
+    // Fetch the intent by ID using the provided function
+    let result = utils::get_intent_by_id(id.into_inner(), connection);
+
+    for i in result {
+        let current_time = chrono::Utc::now().timestamp();
+        let status = if i.is_cancelled {
+            2
+        } else if i.is_solved {
+            3
+        } else if i.timeout_timestamp_in_sec > current_time{
+            //check if pending but maybe expired
+            1
+        }
+        else {
+            0
+        };
+        let ret_item = Intent{
+            id: i.id,
+            intent_id: i.intent_id,
+            is_cancelled: i.is_cancelled,
+            is_solved: i.is_solved,
+            user_in: i.user_in,
+            user_out: i.user_out,
+            token_in: i.token_in,
+            amount_in: i.amount_in,
+            token_out: i.token_out,
+            amount_out: i.amount_out,
+            winner_solver: i.winner_solver,
+            creation_timestamp_in_sec: i.creation_timestamp_in_sec,
+            timeout_timestamp_in_sec: i.timeout_timestamp_in_sec,
+            cancelled_timestamp_in_sec: i.cancelled_timestamp_in_sec,
+            solved_timestamp_in_sec: i.solved_timestamp_in_sec,
+            single_domain: i.single_domain,
+            transaction_hash: i.transaction_hash,
+            chain_id: i.chain_id,
+            status: status
+        };
+        let x = IntentResp{
+            data: vec![ret_item]
+        };
+    
+        return HttpResponse::Ok().body(serde_json::to_string(&x).unwrap());
+    }
+    return HttpResponse::NotFound().finish();
+}
+
+
+
 // #[tokio::main]
 async fn main2() {
     dotenv::dotenv().ok();
@@ -202,6 +267,7 @@ async fn main() -> std::io::Result<()> {
     #[openapi(
         paths(
             get_intents,
+            get_intent
         ),
         components(
             schemas(IntentResp),
@@ -217,6 +283,7 @@ async fn main() -> std::io::Result<()> {
     HttpServer::new(move || {
         App::new()
             .service(web::resource("/api/domain/getintents").route(web::get().to(get_intents)))
+            .service(web::resource("/api/domain/getintent/{id}").route(web::get().to(get_intent)))
             .service(
                 SwaggerUi::new("/swagger-ui/{_:.*}").url("/api-docs/openapi.json", openapi.clone()),
             )
