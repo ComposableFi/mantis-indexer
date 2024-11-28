@@ -1,0 +1,2 @@
+ALTER TABLE solana_ethereum_intents
+DROP CONSTRAINT unique_intent_id;

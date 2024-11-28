@@ -49,7 +49,7 @@ CREATE TABLE on_timeout_solana_events (
 
 CREATE TABLE solana_ethereum_intents (
   id SERIAL PRIMARY KEY,
-  intent_id VARCHAR NOT NULL,
+  intent_id VARCHAR NOT NULL UNIQUE,
   is_cancelled BOOLEAN DEFAULT FALSE NOT NULL,
   is_solved BOOLEAN DEFAULT FALSE NOT NULL,
   user_in VARCHAR NOT NULL,

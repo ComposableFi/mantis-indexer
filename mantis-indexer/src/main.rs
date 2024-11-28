@@ -4,6 +4,7 @@ use crate::solana::solana_chain::solana_listening;
 use actix_web::{web, App, HttpResponse, HttpServer, Responder};
 use ethereum::ethereum_chain::ethereum_listening;
 use log::LevelFilter;
+use models::SolanaEthIntents;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use utoipa_swagger_ui::SwaggerUi;
@@ -263,6 +264,59 @@ async fn main() -> std::io::Result<()> {
     log::info!("Starting the server");
     log::warn!("Starting the server");
     log::debug!("Starting the server");
+
+    // let connection = &mut crate::utils::establish_connection();
+    // let x = SolanaEthIntents{
+    //     intent_id: "1".to_string(),
+    //     is_cancelled: false,
+    //     is_solved: false,
+    //     user_in: "user_in".to_string(),
+    //     user_out: "user_out".to_string(),
+    //     token_in: "token_in".to_string(),
+    //     amount_in: 1,
+    //     token_out: "token_out".to_string(),
+    //     amount_out: 1,
+    //     winner_solver: "winner_solver".to_string(),
+    //     creation_timestamp_in_sec: 1,
+    //     timeout_timestamp_in_sec: 1,
+    //     cancelled_timestamp_in_sec: None,
+    //     solved_timestamp_in_sec: None,
+    //     single_domain: false,
+    //     solver_transfer_data_winner_solver: None,
+    //     solver_transfer_data_token: None,
+    //     solver_transfer_data_user: None,
+    //     solver_transfer_data_amount: None,
+    //     transaction_hash: "transaction_hash".to_string(),
+    //     chain_id: 1,
+    // };
+
+    // let x2 = SolanaEthIntents{
+    //     intent_id: "new_one".to_string(),
+    //     is_cancelled: false,
+    //     is_solved: false,
+    //     user_in: "user_in".to_string(),
+    //     user_out: "user_out".to_string(),
+    //     token_in: "token_in".to_string(),
+    //     amount_in: 1,
+    //     token_out: "token_out".to_string(),
+    //     amount_out: 1,
+    //     winner_solver: "winner_solver".to_string(),
+    //     creation_timestamp_in_sec: 1,
+    //     timeout_timestamp_in_sec: 1,
+    //     cancelled_timestamp_in_sec: None,
+    //     solved_timestamp_in_sec: None,
+    //     single_domain: false,
+    //     solver_transfer_data_winner_solver: None,
+    //     solver_transfer_data_token: None,
+    //     solver_transfer_data_user: None,
+    //     solver_transfer_data_amount: None,
+    //     transaction_hash: "transaction_hash".to_string(),
+    //     chain_id: 1,
+    // };
+    // utils::store_eth_event(x, connection);
+    // utils::store_eth_event(x2, connection);
+
+
 
     let port = std::env::var("PORT").unwrap_or("8080".to_string()).parse().unwrap();
 
