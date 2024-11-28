@@ -165,11 +165,13 @@ pub fn store_eth_event_cross_chain_msg_solver(
 ) {
     use crate::schema::solana_ethereum_intents::dsl::solana_ethereum_intents;
     use crate::schema::solana_ethereum_intents::dsl::*;
+    let current_time = chrono::Utc::now().timestamp();
     let _ = diesel::update(solana_ethereum_intents.filter(intent_id.eq(intent_id_params)))
         .set((
             winner_solver.eq(winner_solver_params.clone()), 
             is_solved.eq(true),
-            single_domain.eq(true),
+            single_domain.eq(false),
+            solved_timestamp_in_sec.eq(current_time),
             solver_transfer_data_winner_solver.eq(winner_solver_params),
             solver_transfer_data_token.eq(token_params),
             solver_transfer_data_user.eq(user_params),
@@ -219,13 +221,6 @@ pub fn update_eth_event(
             token_out.eq(token_out_params),
             amount_out.eq(amount_out_params),
             winner_solver.eq(winner_solver_params), 
-            // creation_timestamp_in_sec.eq(event.creation_timestamp_in_sec), 
-            // timeout_timestamp_in_sec.eq(event.timeout_timestamp_in_sec), 
-            // single_domain.eq(event.single_domain), 
-            // solver_transfer_data_winner_solver.eq(event.solver_transfer_data_winner_solver), 
-            // solver_transfer_data_token.eq(event.solver_transfer_data_token), 
-            // solver_transfer_data_user.eq(event.solver_transfer_data_user), 
-            // solver_transfer_data_amount.eq(event.solver_transfer_data_amount)
         ))
         .execute(connection);
 }
@@ -238,17 +233,13 @@ pub fn update_eth_event_send_funds_to_user_event(
 ) {
     use crate::schema::solana_ethereum_intents::dsl::solana_ethereum_intents;
     use crate::schema::solana_ethereum_intents::dsl::*;
+    let current_time = chrono::Utc::now().timestamp();
     let _ = diesel::update(solana_ethereum_intents.filter(intent_id.eq(intent_id_params)))
         .set((
             winner_solver.eq(winner_solver_params), 
             is_solved.eq(true),
-            // creation_timestamp_in_sec.eq(event.creation_timestamp_in_sec), 
-            // timeout_timestamp_in_sec.eq(event.timeout_timestamp_in_sec), 
-            // single_domain.eq(event.single_domain), 
-            // solver_transfer_data_winner_solver.eq(event.solver_transfer_data_winner_solver), 
-            // solver_transfer_data_token.eq(event.solver_transfer_data_token), 
-            // solver_transfer_data_user.eq(event.solver_transfer_data_user), 
-            // solver_transfer_data_amount.eq(event.solver_transfer_data_amount)
+            single_domain.eq(true),
+            solved_timestamp_in_sec.eq(current_time),
         ))
         .execute(connection);
 }
@@ -327,9 +318,11 @@ pub fn store_solana_events(
 
                 let e = e2;
                 use crate::schema::solana_ethereum_intents::dsl::solana_ethereum_intents;
+                let current_time = chrono::Utc::now().timestamp();
                 let result = diesel::update(solana_ethereum_intents.filter(intent_id.eq(e.intent.intent_id)))
                     .set((
                         is_solved.eq(true),
+                        solved_timestamp_in_sec.eq(current_time),
                     ))
                     .execute(connection);
                 log::info!("SendFundsToUser: {:?}", result);
@@ -398,10 +391,12 @@ pub fn store_solana_events(
                     continue;
                 }
                 let intent_id_data = intent_id_data[0].to_string();
+                let current_time = chrono::Utc::now().timestamp();
                 use crate::schema::solana_ethereum_intents::dsl::solana_ethereum_intents;
                 let result = diesel::update(solana_ethereum_intents.filter(intent_id.eq(intent_id_data)))
                     .set((
                         is_solved.eq(true),
+                        solved_timestamp_in_sec.eq(current_time),
                     ))
                     .execute(connection);
                 log::info!("SendFundsToUserCrossChain: {:?}", result);
