@@ -84,6 +84,11 @@ pub fn get_eth_solana_intents(
     
     use crate::schema::solana_ethereum_intents::dsl::solana_ethereum_intents;
 
+    let mut page_params = page_params;
+    if page_params == 0 {
+        page_params = 1;
+    }
+
     let offset_params = (page_params - 1) * limit_params;
 
     // Start building the query
