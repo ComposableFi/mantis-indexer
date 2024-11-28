@@ -180,7 +180,6 @@ pub mod solana_chain {
             let mut rep_msg = String::default();
             while let Some(message) = ws_receiver.next().await {
                 println!("Listening for Solana events in while loop");
-                println!("{:?}", message);
                 match message {
                     Ok(Message::Text(text)) => {
                         if let Some(logs) = extract_logs(&text) {

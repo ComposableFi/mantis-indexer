@@ -3,6 +3,7 @@ mod chains;
 use crate::solana::solana_chain::solana_listening;
 use actix_web::{web, App, HttpResponse, HttpServer, Responder};
 use ethereum::ethereum_chain::ethereum_listening;
+use log::LevelFilter;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use utoipa_swagger_ui::SwaggerUi;
@@ -81,11 +82,13 @@ pub async fn get_intents(query: web::Query<GetIntentsQuery>,
 ) -> impl Responder {
     let connection = &mut crate::utils::establish_connection();
     let query_params = query.into_inner();
-    let search = query_params.search.unwrap_or_else(|| "".to_string());
+    let mut search = query_params.search.unwrap_or_else(|| "".to_string());
     let period = query_params.period.unwrap_or(0); // Default period if not provided
     let chain = query_params.chain.unwrap_or(0); // Default chain if not provided
     let limit = query_params.limit.unwrap_or(10); // Default limit if not provided
     let page = query_params.page.unwrap_or(1);    // Default page if not provided
+
+    search = search.trim().to_string();
 
     let result = utils::get_eth_solana_intents(search, 
         period.into(), 
@@ -96,7 +99,7 @@ pub async fn get_intents(query: web::Query<GetIntentsQuery>,
     let mut ret = vec![];
     for i in result {
         let current_time = chrono::Utc::now().timestamp();
-        let mut status = if i.is_cancelled {
+        let status = if i.is_cancelled {
             2
         } else if i.is_solved {
             3
@@ -202,17 +205,24 @@ pub async fn get_intent(
     return HttpResponse::NotFound().finish();
 }
 
+pub fn setup_logging() {
+    env_logger::builder()
+        .filter_level(LevelFilter::Warn)
+        .format_module_path(false)
+        .init();
+}
 
 
 // #[tokio::main]
 async fn main2() {
     dotenv::dotenv().ok();
     init_system().await;
+    setup_logging();
 
-    log::error!("Starting the server");
-    log::info!("Starting the server");
-    log::warn!("Starting the server");
-    log::debug!("Starting the server");
+    log::error!(target:"mantis", "Starting the server");
+    log::info!(target:"mantis", "Starting the server");
+    log::warn!(target:"mantis", "Starting the server");
+    log::debug!(target:"mantis", "Starting the server");
 
     let (tx, _rx) = broadcast::channel(50);
     let tx = Arc::new(tx);
@@ -246,6 +256,13 @@ async fn main2() {
 async fn main() -> std::io::Result<()> {
     dotenv::dotenv().ok();
     init_system().await;
+
+    setup_logging();
+
+    log::error!("Starting the server");
+    log::info!("Starting the server");
+    log::warn!("Starting the server");
+    log::debug!("Starting the server");
 
     let port = std::env::var("PORT").unwrap_or("8080".to_string()).parse().unwrap();
 
