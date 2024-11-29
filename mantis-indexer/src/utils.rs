@@ -474,6 +474,7 @@ pub fn store_solana_events(
                 if result.is_err(){
                     println!("Solana Eth Intent table: {:?}", e.intent.intent_id.clone());
                     log::error!("Solana Eth Intent table: {:?}", e.intent.intent_id.clone());
+                    log::error!("Solana Eth Intent table: {:?}", result);
                 }
             },
             Event::SendFundsToUserCrossChain(e) => {

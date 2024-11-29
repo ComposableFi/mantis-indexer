@@ -29,12 +29,15 @@ impl RemoteApiPriceClient {
 
 		let price = price_from_cmc_data(&self.api_key, timestamp_start, timestamp_end, symbol.clone()).await;
         let Some(price) = price else{
-          return Ok(None);  
+            log::error!("Failed to fetch price from CMC for symbol: {:?}", symbol);
+            let cache = self.historical_price_data.entry(symbol.clone()).or_insert(HashMap::new());
+		    cache.insert(timestamp_start, None);
+            return Ok(None);  
         };
 
         let cache = self.historical_price_data.entry(symbol.clone()).or_insert(HashMap::new());
 		cache.insert(timestamp_start, Some(price));
-		log::info!("Price from Binance fetched: {:?}", price);
+		log::warn!("Price from Binance fetched: {:?}", price);
 		Ok(Some(price))
 	}
 }
