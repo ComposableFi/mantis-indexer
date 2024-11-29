@@ -111,3 +111,20 @@ pub struct SelectSolanaEthIntents {
     pub transaction_hash: String,
     pub chain_id: i64,
 }
+
+#[derive(Insertable, Debug)]
+#[diesel(table_name = crate::schema::cmc_symbols)]
+#[diesel(check_for_backend(diesel::pg::Pg))]
+pub struct CmcSymbols { 
+    pub smart_contract_address: String,
+    pub cmc_symbol: String,
+}
+
+#[derive(Queryable, Selectable, Debug)]
+#[diesel(table_name = crate::schema::cmc_symbols)]
+#[diesel(check_for_backend(diesel::pg::Pg))]
+pub struct SelectableCmcSymbols { 
+    pub id: i32,
+    pub smart_contract_address: String,
+    pub cmc_symbol: String,
+}

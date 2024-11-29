@@ -1,6 +1,14 @@
 // @generated automatically by Diesel CLI.
 
 diesel::table! {
+    cmc_symbols (id) {
+        id -> Int4,
+        smart_contract_address -> Varchar,
+        cmc_symbol -> Varchar,
+    }
+}
+
+diesel::table! {
     on_timeout_solana_events (id) {
         id -> Int4,
         intent_id -> Varchar,
@@ -92,6 +100,7 @@ diesel::table! {
 }
 
 diesel::allow_tables_to_appear_in_same_query!(
+    cmc_symbols,
     on_timeout_solana_events,
     send_funds_to_user_solana_events,
     settings,
