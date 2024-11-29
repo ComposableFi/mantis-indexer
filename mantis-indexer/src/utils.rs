@@ -232,9 +232,13 @@ pub fn store_eth_event(
     connection: &mut PgConnection,
 ) {
     use crate::schema::solana_ethereum_intents::dsl::solana_ethereum_intents;
-    let _ = diesel::insert_into(solana_ethereum_intents)
+    let result = diesel::insert_into(solana_ethereum_intents)
         .values(&event)
         .execute(connection);
+    if result.is_err(){
+        println!("Error storing solana_ethereum_intents: {:?}", result);
+        log::error!("Error storing solana_ethereum_intents: {:?}", result);
+    }
 }
 
 pub fn store_eth_event_cross_chain_msg_solver(

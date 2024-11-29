@@ -70,7 +70,7 @@ async fn fetch_cryptocurrency_data(api_key: &str, timestamp_start: u64, timestam
         .send().await.expect("Failed to send request")
         .text().await?;
 
-	log::warn!("Response from coinmarketcap: {:?}", resp);
+	log::debug!("Response from coinmarketcap: {:?}", resp);
     
     Ok(resp)
 }

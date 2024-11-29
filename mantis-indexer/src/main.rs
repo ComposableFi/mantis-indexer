@@ -103,6 +103,7 @@ pub async fn get_intents(query: web::Query<GetIntentsQuery>,
     let mut ret = vec![];
     for i in result {
         let current_time = chrono::Utc::now().timestamp();
+        //status 0 - pending, 1 - timeout, 2 - cancelled, 3 - solved
         let status = if i.is_cancelled {
             2
         } else if i.is_solved {
@@ -373,7 +374,6 @@ async fn main() -> std::io::Result<()> {
     let price = client.get_historical_price("BTC".to_string(), current_time_ms as u64).await.unwrap();
     log::warn!("Price: {:?}", price);
 
-    // panic!("Panic here");
 
     // let connection = &mut crate::utils::establish_connection();
     // let x = SolanaEthIntents{
