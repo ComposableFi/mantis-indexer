@@ -8,7 +8,7 @@ use models::SolanaEthIntents;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use utoipa_swagger_ui::SwaggerUi;
-use std::{env, result};
+use std::{env, panic, result};
 use std::sync::Arc;
 use tokio::net::TcpListener;
 use tokio::sync::broadcast;
@@ -266,6 +266,13 @@ async fn main() -> std::io::Result<()> {
     log::info!("Starting the server");
     log::warn!("Starting the server");
     log::debug!("Starting the server");
+
+    let current_time_ms = chrono::Utc::now().timestamp_millis();
+    let mut client = cmc::RemoteApiPriceClient::new("5775a359-34ba-40e7-93fa-e442b4c9fc81".to_string());
+    let price = client.get_historical_price("BTC".to_string(), current_time_ms as u64).await.unwrap();
+    log::warn!("Price: {:?}", price);
+
+    // panic!("Panic here");
 
     // let connection = &mut crate::utils::establish_connection();
     // let x = SolanaEthIntents{

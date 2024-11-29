@@ -12,7 +12,7 @@ impl RemoteApiPriceClient {
 		}
 	}
 
-	async fn get_historical_price(&mut self, symbol: String, timestamp_ms: u64) -> Result<Option<f64>, ()>{
+	pub async fn get_historical_price(&mut self, symbol: String, timestamp_ms: u64) -> Result<Option<f64>, ()>{
 		let timestamp_start = timestamp_ms - (timestamp_ms % 86400000);
 		let timestamp_end = timestamp_start + 86400000;
 		log::info!("Timestamp start: {:?}", timestamp_start);
@@ -46,14 +46,16 @@ async fn fetch_cryptocurrency_data(api_key: &str, timestamp_start: u64, timestam
 	// https://pro-api.coinmarketcap.com/v2/cryptocurrency/quotes/historical
     // let mut url = Url::parse("https://pro-api.coinmarketcap.com/v2/cryptocurrency/quotes/latest").unwrap();
     let mut url = Url::parse("https://pro-api.coinmarketcap.com/v2/cryptocurrency/quotes/historical").unwrap();
+    let mut url = Url::parse("https://pro-api.coinmarketcap.com/v2/cryptocurrency/quotes/latest").unwrap();
+    
 	
     let mut query_params = HashMap::new();
     // query_params.insert("symbol", "ETH".to_string());
     query_params.insert("symbol", symbol);
-	query_params.insert("count", "1".to_string());
-	query_params.insert("time_start", timestamp_start.to_string());
-	query_params.insert("time_end", timestamp_end.to_string());
-	query_params.insert("interval", "1d".to_string());
+	// query_params.insert("count", "1".to_string());
+	// query_params.insert("time_start", timestamp_start.to_string());
+	// query_params.insert("time_end", timestamp_end.to_string());
+	// query_params.insert("interval", "1d".to_string());
 
 
     url.set_query(Some(&query_params.iter().map(|(k, v)| format!("{}={}", k, v)).collect::<Vec<_>>().join("&")));
@@ -65,7 +67,7 @@ async fn fetch_cryptocurrency_data(api_key: &str, timestamp_start: u64, timestam
         .send().await.expect("Failed to send request")
         .text().await?;
 
-	log::info!("Response from coinmarketcap: {:?}", resp);
+	log::warn!("Response from coinmarketcap: {:?}", resp);
     
     Ok(resp)
 }
@@ -75,5 +77,6 @@ async fn price_from_cmc_data(cmc_api_key : &str, timestamp_start: u64, timestamp
 	let data: serde_json::Value = serde_json::from_str(&str_cmc_data).unwrap();
 	// data["data"]["ETH"][0]["quote"]["USD"]["price"].as_f64()
 	// data["data"]["ETH"][0]["quotes"][0]["quote"]["USD"]["price"].as_f64()
-	data["data"][&symbol][0]["quotes"][0]["quote"]["USD"]["price"].as_f64()
+	// data["data"][&symbol][0]["quotes"][0]["quote"]["USD"]["price"].as_f64()
+    data["data"][&symbol][0]["quote"]["USD"]["price"].as_f64()
 }
