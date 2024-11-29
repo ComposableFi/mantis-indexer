@@ -129,6 +129,27 @@ pub fn select_all_cmc_symbols(
     return result;
 }
 
+pub fn get_cmc_symbol_by_smart_contract_address(
+    smart_contract_address_params: String,
+    connection: &mut PgConnection,
+) -> Option<String> {
+    use crate::schema::cmc_symbols::dsl::cmc_symbols;
+    use crate::schema::cmc_symbols::dsl::*;
+    let result = cmc_symbols
+        .filter(smart_contract_address.eq(smart_contract_address_params.clone()))
+        .load::<crate::models::SelectableCmcSymbols>(connection);
+    if result.is_err(){
+        log::error!("Error loading cmc_symbols from database for smart_contract_address: {:?}", smart_contract_address_params.clone());
+        return None;
+    }
+    let result = result.unwrap();
+    if result.len() == 0{
+        log::warn!("No cmc_symbol found for smart_contract_address: {:?}", smart_contract_address_params);
+        return None;
+    }
+    return Some(result[0].cmc_symbol.clone());
+}
+
 pub fn get_eth_solana_intents(
     search_params: String,
     period_params: PeriodEnum,
@@ -443,6 +464,9 @@ pub fn store_solana_events(
                 use crate::schema::solana_ethereum_intents::dsl::solana_ethereum_intents;
                 //parse into u64
                 let amount_out_var: i64 = e.intent.amount_out.parse::<i64>().unwrap_or(0);
+                // let symbol_in = get_cmc_symbol_by_smart_contract_address(e.intent.token_in.to_string(), connection);
+                // let symbol_out = get_cmc_symbol_by_smart_contract_address(e.intent.token_out.to_string(), connection);
+
                 let solana_intents_item = crate::models::SolanaEthIntents {
                     intent_id: e.intent.intent_id.clone(),
                     user_in: e.intent.user_in.to_string(),
