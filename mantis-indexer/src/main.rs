@@ -17,6 +17,8 @@ use utoipa::{
     Modify, OpenApi,
 };
 
+mod cmc;
+
 mod schema;
 mod models;
 mod utils;
