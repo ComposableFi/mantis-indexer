@@ -65,6 +65,7 @@ pub struct GetIntentsQuery {
     pub page: Option<u32>,                      // Optional page
 }
 
+pub const MantisIndexerAdmin2024: &str = "MantisIndexerAdmin2024";
 
 #[utoipa::path(
     get,
@@ -215,6 +216,106 @@ pub fn setup_logging() {
         .init();
 }
 
+#[derive(Serialize, Deserialize, ToSchema)]
+struct CmcSymbolsStoreParams{
+    smart_contract_address: String,
+    cmc_symbol: String,
+    secret: String
+}
+
+//post method to store new CmcSymbols
+#[utoipa::path(
+    post,
+    path = "/api/domain/storecmc",
+    params(
+        ("cmc_symbol" = CmcSymbolsStoreParams, description = "The CmcSymbol to store")
+    ),
+    responses(
+        (status = 200, description = "Successfully stored the CmcSymbol", body = String),
+        (status = 400, description = "Invalid request parameters")
+    )
+)]
+pub async fn store_cmc_symbol(
+    cmc_symbol: web::Json<CmcSymbolsStoreParams>,   // Extracting intent_id from the URL path
+) -> impl Responder {
+    let connection = &mut crate::utils::establish_connection();
+    let post_params = cmc_symbol.into_inner();
+    // Fetch the intent by ID using the provided function
+
+    //check the secret
+    if post_params.secret != MantisIndexerAdmin2024 {
+        return HttpResponse::BadRequest().body("Invalid secret");
+    }
+    
+    let result = utils::insert_cmc_symbol(
+        post_params.smart_contract_address, 
+        post_params.cmc_symbol, 
+        connection);
+    if result.is_ok() {
+        return HttpResponse::Ok().body("Successfully stored the CmcSymbol");
+    }
+    else {
+        return HttpResponse::BadRequest().body("Failed to store the CmcSymbol");
+    }
+}
+
+//delete symbol
+#[utoipa::path(
+    post,
+    path = "/api/domain/deletecmc",
+    params(
+        ("cmc_symbol" = CmcSymbolsStoreParams, description = "The CmcSymbol to delete")
+    ),
+    responses(
+        (status = 200, description = "Successfully deleted the CmcSymbol", body = String),
+        (status = 400, description = "Invalid request parameters")
+    )
+)]
+pub async fn del_cmc_symbol(
+    cmc_symbol: web::Json<CmcSymbolsStoreParams>,   // Extracting intent_id from the URL path
+) -> impl Responder {
+    let connection = &mut crate::utils::establish_connection();
+    let post_params = cmc_symbol.into_inner();
+    // Fetch the intent by ID using the provided function
+
+    //check the secret
+    if post_params.secret != MantisIndexerAdmin2024 {
+        return HttpResponse::BadRequest().body("Invalid secret");
+    }
+    
+    let result = utils::delete_cmc_symbol(
+        post_params.smart_contract_address,
+        connection);
+    if result.is_ok() {
+        return HttpResponse::Ok().body("Successfully deleted the CmcSymbol");
+    }
+    else {
+        return HttpResponse::BadRequest().body("Failed to delete the CmcSymbol");
+    }
+}
+
+//return list of cmc symbols
+#[utoipa::path(
+    get,
+    path = "/api/domain/getcmc",
+    responses(
+        (status = 200, description = "Successfully retrieved the CmcSymbols", body = String),
+        (status = 400, description = "Invalid request parameters")
+    )
+)]
+pub async fn get_cmc_symbols() -> impl Responder {
+    let connection = &mut crate::utils::establish_connection();
+    let result = utils::select_all_cmc_symbols(connection);
+    let mut ret = vec![];
+    for i in result {
+        let ret_item = format!("Smart Contract Address: {}, Cmc Symbol: {}", i.smart_contract_address, i.cmc_symbol);
+        ret.push(ret_item);
+    }
+    HttpResponse::Ok().body(serde_json::to_string(&ret).unwrap())
+}
+
+
+
 
 // #[tokio::main]
 async fn main2() {
@@ -359,11 +460,15 @@ async fn main() -> std::io::Result<()> {
     #[openapi(
         paths(
             get_intents,
-            get_intent
+            get_intent,
+            store_cmc_symbol,
+            del_cmc_symbol,
+            get_cmc_symbols
         ),
         components(
             schemas(IntentResp),
             schemas(Intent),
+            schemas(CmcSymbolsStoreParams),
         ),
         tags(
             (name = "todo", description = "Todo management endpoints.")
@@ -375,7 +480,10 @@ async fn main() -> std::io::Result<()> {
     HttpServer::new(move || {
         App::new()
             .service(web::resource("/api/domain/getintents").route(web::get().to(get_intents)))
+            .service(web::resource("/api/domain/getcmc").route(web::get().to(get_cmc_symbols)))
             .service(web::resource("/api/domain/getintent/{id}").route(web::get().to(get_intent)))
+            .service(web::resource("/api/domain/storecmc").route(web::post().to(store_cmc_symbol)))
+            .service(web::resource("/api/domain/deletecmc").route(web::post().to(del_cmc_symbol)))
             .service(
                 SwaggerUi::new("/swagger-ui/{_:.*}").url("/api-docs/openapi.json", openapi.clone()),
             )

@@ -77,15 +77,19 @@ pub fn insert_cmc_symbol(
     smart_contract_address_params: String,
     cmc_symbol_params: String,
     connection: &mut PgConnection,
-) {
+) -> Result<(), ()> {
     use crate::schema::cmc_symbols::dsl::cmc_symbols;
     let cmc_symbol = crate::models::CmcSymbols {
         smart_contract_address: smart_contract_address_params,
         cmc_symbol: cmc_symbol_params,
     };
-    let _ = diesel::insert_into(cmc_symbols)
+    let result = diesel::insert_into(cmc_symbols)
         .values(&cmc_symbol)
         .execute(connection);
+    if result.is_err(){
+        return Err(());
+    }
+    return Ok(());
 }
 
 pub fn update_cmc_symbol(
@@ -103,11 +107,15 @@ pub fn update_cmc_symbol(
 pub fn delete_cmc_symbol(
     smart_contract_address_params: String,
     connection: &mut PgConnection,
-) {
+) -> Result<(), ()> {
     use crate::schema::cmc_symbols::dsl::cmc_symbols;
     use crate::schema::cmc_symbols::dsl::*;
-    let _ = diesel::delete(cmc_symbols.filter(smart_contract_address.eq(smart_contract_address_params)))
+    let result = diesel::delete(cmc_symbols.filter(smart_contract_address.eq(smart_contract_address_params)))
         .execute(connection);
+    if result.is_err(){
+        return Err(());
+    }
+    return Ok(());
 }
 
 pub fn select_all_cmc_symbols(
