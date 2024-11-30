@@ -18,6 +18,7 @@ use utoipa::{
 };
 
 mod cmc;
+mod price_client;
 
 mod schema;
 mod models;
