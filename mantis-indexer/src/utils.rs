@@ -470,7 +470,7 @@ pub fn store_solana_events(
                 let amount_out_var: i64 = e.intent.amount_out.parse::<i64>().unwrap_or(0);
                 // let symbol_in = get_cmc_symbol_by_smart_contract_address(e.intent.token_in.to_string(), connection);
                 // let symbol_out = get_cmc_symbol_by_smart_contract_address(e.intent.token_out.to_string(), connection);
-
+                // crate::price_client::
                 let solana_intents_item = crate::models::SolanaEthIntents {
                     intent_id: e.intent.intent_id.clone(),
                     user_in: e.intent.user_in.to_string(),

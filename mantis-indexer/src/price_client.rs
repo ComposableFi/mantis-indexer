@@ -3,7 +3,10 @@ use reqwest::{Client, Url};
 use serde::{Serialize, Deserialize};
 
 
-async fn get_price(api_key: &str, smart_contract: String) -> Result<Option<f64>, reqwest::Error> {
+pub async fn get_price(smart_contract: String) -> Result<Option<f64>, reqwest::Error> {
+    //read api key from env var
+    //todo
+    let api_key = "mantis_sk_HLDwkry9dNhIpW7gOFWNt5ytc20GPPId8PmJGWYfmplE";
     let mut url = Url::parse("https://api.simplehash.com/api/v0/fungibles/assets").unwrap();
     
     //if it starts with 0x then it is eth
@@ -23,7 +26,7 @@ async fn get_price(api_key: &str, smart_contract: String) -> Result<Option<f64>,
 
     let client = Client::new();
     let resp = client.get(url)
-        .header("X-'X-API-KEY", api_key)
+        .header("X-API-KEY", api_key)
         .header("Accepts", "application/json")
         .send().await.expect("Failed to send request")
         .text().await?;
@@ -34,6 +37,7 @@ async fn get_price(api_key: &str, smart_contract: String) -> Result<Option<f64>,
 
     if parsed.is_err(){
         log::warn!("Failed parsed response simplehash for address {}", smart_contract);
+        log::warn!("Response: {:?}", resp);
         return Ok(None);
     }
 

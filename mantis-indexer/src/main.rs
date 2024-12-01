@@ -370,10 +370,14 @@ async fn main() -> std::io::Result<()> {
     log::warn!("Starting the server");
     log::debug!("Starting the server");
 
-    let current_time_ms = chrono::Utc::now().timestamp_millis();
-    let mut client = cmc::RemoteApiPriceClient::new("5775a359-34ba-40e7-93fa-e442b4c9fc81".to_string());
-    let price = client.get_historical_price("BTC".to_string(), current_time_ms as u64).await.unwrap();
-    log::warn!("Price: {:?}", price);
+    // let current_time_ms = chrono::Utc::now().timestamp_millis();
+    // let mut client = cmc::RemoteApiPriceClient::new("5775a359-34ba-40e7-93fa-e442b4c9fc81".to_string());
+    // let price = client.get_historical_price("BTC".to_string(), current_time_ms as u64).await.unwrap();
+    // log::warn!("Price: {:?}", price);
+    let x = price_client::get_price("J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn".to_string()).await.unwrap();
+    log::warn!("Price: {:?}", x);
+    let x = price_client::get_price("0x2260fac5e5542a773aa44fbcfedf7c193bc2c599".to_string()).await.unwrap();
+    log::warn!("Price: {:?}", x);
 
 
     // let connection = &mut crate::utils::establish_connection();
