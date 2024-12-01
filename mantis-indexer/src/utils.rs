@@ -1,4 +1,5 @@
 use diesel::{pg::PgConnection, Connection};
+use std::collections::HashMap;
 // use dotenvy::dotenv;
 use std::env;
 
@@ -203,6 +204,8 @@ pub fn get_eth_solana_intents(
         },
         _ => {}
     }
+
+    
     
 
         // Query the database
@@ -213,6 +216,123 @@ pub fn get_eth_solana_intents(
         .load::<SelectSolanaEthIntents>(connection) // Execute query
         .expect("Error loading solana_ethereum_intents");
     return result;
+}
+
+pub fn get_intents_for_dashboard(
+    // search_params: String,
+    period_params: PeriodEnum,
+    chain_search_params: ChainSearchEnum,
+    solved_only: bool,
+    // limit_params: u32,
+    // page_params: u32,
+    connection: &mut PgConnection,
+) -> Vec<SelectSolanaEthIntents> {
+
+    let mut query = solana_ethereum_intents.into_boxed(); // Use `into_boxed` for dynamic filtering
+
+    // Filter out records where intent_id is empty
+    query = query.filter(intent_id.ne(""));
+
+    if period_params != PeriodEnum::All {
+        let current_time = chrono::Utc::now().timestamp();
+        let start_time = match period_params {
+            PeriodEnum::OneDay => current_time - 24 * 60 * 60,
+            PeriodEnum::OneWeek => current_time - 7 * 24 * 60 * 60,
+            PeriodEnum::OneMonth => current_time - 30 * 24 * 60 * 60,
+            _ => current_time,
+        };
+        query = query.filter(creation_timestamp_in_sec.ge(start_time));
+    }
+
+    match chain_search_params{
+        ChainSearchEnum::Ethereum => {
+            query = query.filter(chain_id.eq(0));
+        },
+        ChainSearchEnum::Solana => {
+            query = query.filter(chain_id.eq(1));
+        },
+        _ => {}
+    }
+
+    if solved_only{
+        query = query.filter(is_solved.eq(true));
+    }
+
+    let result = query
+        .order(creation_timestamp_in_sec.desc())
+        // .offset(offset_params.into())             // Skip `n` rows
+        // .limit(limit_params.into())               // Fetch `x` rows
+        .load::<SelectSolanaEthIntents>(connection) // Execute query
+        .expect("Error loading solana_ethereum_intents");
+    return result;
+}
+
+pub struct Stats{
+    pub trades: u32,
+    pub unique_addresses: u32,
+    pub total_volume: f64,
+    pub cross_chain_volume: f64,
+    pub total_in: f64,
+    pub total_out: f64,
+    pub top_assets: HashMap<String, f64>,
+    pub top_solvers: HashMap<String, f64>,
+}
+
+pub fn stats(
+    period_params: PeriodEnum,
+    chain_search_params: ChainSearchEnum,
+    solved_only: bool,
+    connection: &mut PgConnection,
+)-> Stats{
+    let intents = get_intents_for_dashboard(period_params, chain_search_params, solved_only, connection);
+    let trades = intents.len();
+
+    let unique_addresses = intents.iter().map(|x| x.user_in.clone()).collect::<Vec<String>>().len();
+
+    let mut total_volume: f64 = 0.0;
+    let mut total_in: f64 = 0.0;
+    let mut total_out: f64 = 0.0;
+    let mut top_assets = HashMap::new();
+    let mut top_solvers = HashMap::new();
+
+    let mut cross_chain_volume: f64 = 0.0;
+    for i in intents{
+        let am_in = i.amount_in;
+        let volume_in = am_in as f64 * i.price_token_in.unwrap_or(0.0);
+        total_in += volume_in;
+
+        let am_out = i.amount_out;
+        let volume_out = am_out as f64 * i.price_token_out.unwrap_or(0.0);
+        total_out += volume_out;
+
+        total_volume += volume_in + volume_out;
+
+        let top_in = top_assets.entry(i.token_in.clone()).or_insert(0.0);
+        *top_in += volume_in;
+
+        let top_out = top_assets.entry(i.token_out.clone()).or_insert(0.0);
+        *top_out += volume_out;
+
+        let top_solver = top_solvers.entry(i.winner_solver.clone()).or_insert(0.0);
+        *top_solver += volume_in + volume_out;
+
+        if i.single_domain{
+            cross_chain_volume += volume_in + volume_out;
+        }
+    }
+
+    Stats{
+        trades: trades as u32,
+        unique_addresses: unique_addresses as u32,
+        total_volume,
+        cross_chain_volume,
+        total_in,
+        total_out,
+        top_assets,
+        top_solvers,
+    }
+    
+
 }
 
 pub fn get_intent_by_id(
