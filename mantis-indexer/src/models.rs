@@ -67,8 +67,10 @@ pub struct SolanaEthIntents {
     pub user_in: String,
     pub user_out: String,
     pub token_in: String,
+    pub price_token_in: Option<f64>,
     pub amount_in: i64,
     pub token_out: String,
+    pub price_token_out: Option<f64>,
     pub amount_out: i64,
     pub winner_solver: String,
     pub creation_timestamp_in_sec: i64,
@@ -95,8 +97,10 @@ pub struct SelectSolanaEthIntents {
     pub user_in: String,
     pub user_out: String,
     pub token_in: String,
+    
     pub amount_in: i64,
     pub token_out: String,
+    
     pub amount_out: i64,
     pub winner_solver: String,
     pub creation_timestamp_in_sec: i64,
@@ -110,6 +114,12 @@ pub struct SelectSolanaEthIntents {
     pub solver_transfer_data_amount: Option<i64>,
     pub transaction_hash: String,
     pub chain_id: i64,
+
+    #[diesel(sql_type = Double)] // Maps the field to Double Precision in SQL
+    pub price_token_in: Option<f64>,
+
+    #[diesel(sql_type = Double)] // Maps the field to Double Precision in SQL
+    pub price_token_out: Option<f64>,
 }
 
 #[derive(Insertable, Debug)]

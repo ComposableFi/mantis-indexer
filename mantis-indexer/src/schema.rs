@@ -68,6 +68,8 @@ diesel::table! {
         solver_transfer_data_amount -> Nullable<Int8>,
         transaction_hash -> Varchar,
         chain_id -> Int8,
+        price_token_in -> Nullable<Float8>,
+        price_token_out -> Nullable<Float8>,
     }
 }
 

@@ -349,6 +349,8 @@ pub mod ethereum_chain {
                                 if let Some(funds_escrowed) = funds_escrowed{
                                     let intent_id = U256::from_dec_str(&funds_escrowed.intentId.to_string()).unwrap();
                                     let intent = get_intent_info(client.clone(), intent_id).await;
+                                    let token_in_price = crate::price_client::get_price(intent.token_in.to_string()).await.unwrap_or(None);
+                                    let token_out_price = crate::price_client::get_price(intent.token_out.to_string()).await.unwrap_or(None);
                                     let db_eth_intent = SolanaEthIntents {
                                         intent_id: funds_escrowed.intentId.to_string(),
                                         is_cancelled: false,
@@ -356,8 +358,10 @@ pub mod ethereum_chain {
                                         user_in: intent.src_user.clone().to_string(),
                                         user_out: intent.dst_user.clone(),
                                         token_in: intent.token_in.clone().to_string(),
+                                        price_token_in: token_in_price,
                                         amount_in: intent.amount_in.as_u64() as i64,
                                         token_out: intent.token_out.clone(),
+                                        price_token_out: token_out_price,
                                         amount_out: intent.amount_out.as_u64() as i64,
                                         winner_solver: intent.dst_user,
                                         creation_timestamp_in_sec: 0,

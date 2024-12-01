@@ -330,7 +330,7 @@ pub fn update_eth_event_send_funds_to_user_event(
         .execute(connection);
 }
 
-pub fn store_solana_events(
+pub async fn store_solana_events(
     events: Vec<Event>,
     connection: &mut PgConnection,
     transaction_hash_params: String,
@@ -470,14 +470,19 @@ pub fn store_solana_events(
                 let amount_out_var: i64 = e.intent.amount_out.parse::<i64>().unwrap_or(0);
                 // let symbol_in = get_cmc_symbol_by_smart_contract_address(e.intent.token_in.to_string(), connection);
                 // let symbol_out = get_cmc_symbol_by_smart_contract_address(e.intent.token_out.to_string(), connection);
+                let token_in_price = crate::price_client::get_price(e.intent.token_in.to_string()).await.unwrap_or(None);
+                let token_out_price = crate::price_client::get_price(e.intent.token_out.to_string()).await.unwrap_or(None);
+
                 // crate::price_client::
                 let solana_intents_item = crate::models::SolanaEthIntents {
                     intent_id: e.intent.intent_id.clone(),
                     user_in: e.intent.user_in.to_string(),
                     user_out: e.intent.user_out,
                     token_in: e.intent.token_in.to_string(),
+                    price_token_in: token_in_price,
                     amount_in: e.intent.amount_in as i64,
                     token_out: e.intent.token_out.to_string(),
+                    price_token_out: token_out_price,
                     amount_out: amount_out_var,
                     winner_solver: e.intent.winner_solver,
                     creation_timestamp_in_sec: e.intent.creation_timestamp_in_sec as i64,

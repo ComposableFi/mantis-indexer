@@ -216,7 +216,7 @@ pub mod solana_chain {
                                     }
                                     
                                     // let transaction_hash = log.split("Transaction Signature: ").collect::<Vec<&str>>()[1].to_string();
-                                    crate::utils::store_solana_events(events.0, connection, transaction_hash);
+                                    crate::utils::store_solana_events(events.0, connection, transaction_hash).await;
                                     continue;
                                 }
                             }

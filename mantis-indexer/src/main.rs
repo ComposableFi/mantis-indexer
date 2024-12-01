@@ -54,6 +54,8 @@ pub struct Intent{
     pub transaction_hash: String,
     pub chain_id: i64,
     pub status: u8, // 0 = Pending, 1 = Timeout, 2 = Cancelled by User, 3 = Solved
+    pub price_token_in: Option<f64>,
+    pub price_token_out: Option<f64>,
 }
 
 
@@ -66,7 +68,7 @@ pub struct GetIntentsQuery {
     pub page: Option<u32>,                      // Optional page
 }
 
-pub const MantisIndexerAdmin2024: &str = "MantisIndexerAdmin2024";
+pub const MANTIS_INDEXER_ADMIN2024: &str = "MantisIndexerAdmin2024";
 
 #[utoipa::path(
     get,
@@ -137,7 +139,9 @@ pub async fn get_intents(query: web::Query<GetIntentsQuery>,
             single_domain: i.single_domain,
             transaction_hash: i.transaction_hash,
             chain_id: i.chain_id,
-            status: status
+            status: status,
+            price_token_in: i.price_token_in,
+            price_token_out: i.price_token_out,
         };
         ret.push(ret_item);
     }
@@ -200,7 +204,9 @@ pub async fn get_intent(
             single_domain: i.single_domain,
             transaction_hash: i.transaction_hash,
             chain_id: i.chain_id,
-            status: status
+            status: status,
+            price_token_in: i.price_token_in,
+            price_token_out: i.price_token_out,
         };
         let x = IntentResp{
             data: vec![ret_item]
@@ -245,7 +251,7 @@ pub async fn store_cmc_symbol(
     // Fetch the intent by ID using the provided function
 
     //check the secret
-    if post_params.secret != MantisIndexerAdmin2024 {
+    if post_params.secret != MANTIS_INDEXER_ADMIN2024 {
         return HttpResponse::BadRequest().body("Invalid secret");
     }
     
@@ -281,7 +287,7 @@ pub async fn del_cmc_symbol(
     // Fetch the intent by ID using the provided function
 
     //check the secret
-    if post_params.secret != MantisIndexerAdmin2024 {
+    if post_params.secret != MANTIS_INDEXER_ADMIN2024 {
         return HttpResponse::BadRequest().body("Invalid secret");
     }
     
