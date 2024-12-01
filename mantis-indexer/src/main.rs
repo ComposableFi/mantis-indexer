@@ -350,7 +350,7 @@ pub async fn get_stats(query: web::Query<GetStatsQuery>) -> impl Responder {
     let chain = query_params.chain.unwrap_or(0); // Default chain if not provided
     let solved_only = query_params.solved_only.unwrap_or(false); // Default chain if not provided
 
-    let result = utils::stats(period.into(), chain.into(), solved_only, connection);
+    let result = utils::stats(period.into(), chain.into(), solved_only, connection).await;
     HttpResponse::Ok().body(serde_json::to_string(&result).unwrap())
 }
 

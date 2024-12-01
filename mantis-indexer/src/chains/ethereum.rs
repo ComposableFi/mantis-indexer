@@ -350,7 +350,23 @@ pub mod ethereum_chain {
                                     let intent_id = U256::from_dec_str(&funds_escrowed.intentId.to_string()).unwrap();
                                     let intent = get_intent_info(client.clone(), intent_id).await;
                                     let token_in_price = crate::price_client::get_price(intent.token_in.to_string()).await.unwrap_or(None);
+                                    let token_in_price = match token_in_price{
+                                        Some(token_in_price) => {
+                                            Some(token_in_price.price)
+                                        }
+                                        None => {
+                                            None
+                                        }
+                                    };
                                     let token_out_price = crate::price_client::get_price(intent.token_out.to_string()).await.unwrap_or(None);
+                                    let token_out_price = match token_out_price{
+                                        Some(token_out_price) => {
+                                            Some(token_out_price.price)
+                                        }
+                                        None => {
+                                            None
+                                        }
+                                    };
                                     let db_eth_intent = SolanaEthIntents {
                                         intent_id: funds_escrowed.intentId.to_string(),
                                         is_cancelled: false,

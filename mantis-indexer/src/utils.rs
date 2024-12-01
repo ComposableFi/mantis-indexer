@@ -1,5 +1,5 @@
 use diesel::{pg::PgConnection, Connection};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 // use dotenvy::dotenv;
 use std::env;
 
@@ -279,7 +279,7 @@ pub struct Stats{
     pub top_solvers: HashMap<String, f64>,
 }
 
-pub fn stats(
+pub async fn stats(
     period_params: PeriodEnum,
     chain_search_params: ChainSearchEnum,
     solved_only: bool,
@@ -288,7 +288,10 @@ pub fn stats(
     let intents = get_intents_for_dashboard(period_params, chain_search_params, solved_only, connection);
     let trades = intents.len();
 
-    let unique_addresses = intents.iter().map(|x| x.user_in.clone()).collect::<Vec<String>>().len();
+    let unique_count = intents.iter()
+    .map(|x| &x.user_in)  // Extract references to user_in
+    .collect::<HashSet<_>>()  // Collect into a HashSet for uniqueness
+    .len();  // Get the count of unique items
 
     let mut total_volume: f64 = 0.0;
     let mut total_in: f64 = 0.0;
@@ -296,14 +299,48 @@ pub fn stats(
     let mut top_assets = HashMap::new();
     let mut top_solvers = HashMap::new();
 
+    let mut token_price = HashMap::new();
+    //let unique token in and token out
+    for i in intents.iter(){
+        if token_price.get(&i.token_in).is_none(){
+            let price = crate::price_client::get_price(i.token_in.clone()).await.unwrap_or(None);
+            token_price.insert(i.token_in.clone(), price);
+        }
+        if token_price.get(&i.token_out).is_none(){
+            let price = crate::price_client::get_price(i.token_out.clone()).await.unwrap_or(None);
+            token_price.insert(i.token_out.clone(), price);
+        }
+    }
+
     let mut cross_chain_volume: f64 = 0.0;
     for i in intents{
-        let am_in = i.amount_in;
-        let volume_in = am_in as f64 * i.price_token_in.unwrap_or(0.0);
+        //token in
+        let token_in_price = token_price.get(&i.token_in).unwrap_or(&None);
+        if token_in_price.is_none(){
+            continue;
+        }
+        let mut token_in_price = token_in_price.clone().unwrap();
+        if let Some(token_in_price_db) = i.price_token_in{
+            token_in_price.price = token_in_price_db;
+        }
+
+        //token out
+        let token_out_price = token_price.get(&i.token_out).unwrap_or(&None);
+        if token_out_price.is_none(){
+            continue;
+        }
+        let mut token_out_price = token_out_price.clone().unwrap();
+        if let Some(token_out_price_db) = i.price_token_out{
+            token_out_price.price = token_out_price_db;
+        }
+       
+        // decimals 10 means 10^10
+        let am_in = i.amount_in as f64 / 10_f64.powi(token_in_price.decimals as i32);
+        let volume_in = am_in as f64 * token_in_price.price;
         total_in += volume_in;
 
-        let am_out = i.amount_out;
-        let volume_out = am_out as f64 * i.price_token_out.unwrap_or(0.0);
+        let am_out = i.amount_out as f64 / 10_f64.powi(token_out_price.decimals as i32);
+        let volume_out = am_out as f64 * token_out_price.price;
         total_out += volume_out;
 
         total_volume += volume_in + volume_out;
@@ -314,17 +351,20 @@ pub fn stats(
         let top_out = top_assets.entry(i.token_out.clone()).or_insert(0.0);
         *top_out += volume_out;
 
-        let top_solver = top_solvers.entry(i.winner_solver.clone()).or_insert(0.0);
-        *top_solver += volume_in + volume_out;
-
         if i.single_domain{
             cross_chain_volume += volume_in + volume_out;
         }
+        
+        if !i.winner_solver.is_empty(){
+            let top_solver = top_solvers.entry(i.winner_solver.clone()).or_insert(0.0);
+            *top_solver += volume_in + volume_out;
+        }
+        
     }
 
     Stats{
         trades: trades as u32,
-        unique_addresses: unique_addresses as u32,
+        unique_addresses: unique_count as u32,
         total_volume,
         cross_chain_volume,
         total_in,
@@ -592,7 +632,15 @@ pub async fn store_solana_events(
                 // let symbol_in = get_cmc_symbol_by_smart_contract_address(e.intent.token_in.to_string(), connection);
                 // let symbol_out = get_cmc_symbol_by_smart_contract_address(e.intent.token_out.to_string(), connection);
                 let token_in_price = crate::price_client::get_price(e.intent.token_in.to_string()).await.unwrap_or(None);
+                let token_in_price = match token_in_price{
+                    Some(x) => Some(x.price),
+                    None => None,
+                };
                 let token_out_price = crate::price_client::get_price(e.intent.token_out.to_string()).await.unwrap_or(None);
+                let token_out_price = match token_out_price{
+                    Some(x) => Some(x.price),
+                    None => None,
+                };
 
                 // crate::price_client::
                 let solana_intents_item = crate::models::SolanaEthIntents {

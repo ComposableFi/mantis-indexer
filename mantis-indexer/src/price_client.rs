@@ -2,8 +2,13 @@ use std::collections::{HashMap, HashSet};
 use reqwest::{Client, Url};
 use serde::{Serialize, Deserialize};
 
+#[derive(Serialize, Deserialize, Debug, Clone)]
+pub struct PriceResult {
+    pub price: f64,
+    pub decimals: u64,
+}
 
-pub async fn get_price(smart_contract: String) -> Result<Option<f64>, reqwest::Error> {
+pub async fn get_price(smart_contract: String) -> Result<Option<PriceResult>, reqwest::Error> {
     //read api key from env var
     //todo
     let api_key = "mantis_sk_HLDwkry9dNhIpW7gOFWNt5ytc20GPPId8PmJGWYfmplE";
@@ -40,8 +45,9 @@ pub async fn get_price(smart_contract: String) -> Result<Option<f64>, reqwest::E
         log::warn!("Response: {:?}", resp);
         return Ok(None);
     }
+    let parsed = parsed.unwrap();
 
-    let high_precision_values: Vec<f64> = parsed.unwrap()
+    let high_precision_values: Vec<f64> = parsed
         .prices
         .iter()
         .filter_map(|price| price.value_usd_string_high_precision.parse::<f64>().ok())
@@ -52,7 +58,11 @@ pub async fn get_price(smart_contract: String) -> Result<Option<f64>, reqwest::E
         let total: f64 = high_precision_values.iter().sum();
         let avg = total / high_precision_values.len() as f64;
 
-        return Ok(Some(avg));
+        // return Ok(Some((avg, parsed.decimals)));
+        return Ok(Some(PriceResult {
+            price: avg,
+            decimals: parsed.decimals,
+        }));
 
         // Print the average value
     } else {
@@ -85,5 +95,6 @@ pub struct Prices{
 
 #[derive(Serialize, Deserialize, Debug)]
 pub struct SimplehashPriceResp{
-    prices: Vec<Prices>,
+    pub decimals: u64,
+    pub prices: Vec<Prices>,
 }
