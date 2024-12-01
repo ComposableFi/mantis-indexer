@@ -267,6 +267,7 @@ pub fn get_intents_for_dashboard(
     return result;
 }
 
+#[derive(Serialize, Deserialize, Debug, utoipa::ToSchema)]
 pub struct Stats{
     pub trades: u32,
     pub unique_addresses: u32,

@@ -68,6 +68,13 @@ pub struct GetIntentsQuery {
     pub page: Option<u32>,                      // Optional page
 }
 
+#[derive(Deserialize, Serialize)]
+pub struct GetStatsQuery {
+    pub period: Option<u8>,      // Optional period filter
+    pub chain: Option<u8>,  // Optional chain filter
+    pub solved_only: Option<bool>,  // Optional chain filter
+}
+
 pub const MANTIS_INDEXER_ADMIN2024: &str = "MantisIndexerAdmin2024";
 
 #[utoipa::path(
@@ -217,6 +224,7 @@ pub async fn get_intent(
     return HttpResponse::NotFound().finish();
 }
 
+
 pub fn setup_logging() {
     env_logger::builder()
         .filter_level(LevelFilter::Warn)
@@ -320,6 +328,30 @@ pub async fn get_cmc_symbols() -> impl Responder {
         ret.push(ret_item);
     }
     HttpResponse::Ok().body(serde_json::to_string(&ret).unwrap())
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/domain/getstats",
+    params(
+        ("period" = u8, Query, description = "Period filter, 0 = All, 1 = Today, 2 = Last 7 days, 3 = Last 30 days"),
+        ("chain" = u8, Query, description = "Chain filter, 0 = All, 1 = Ethereum, 2 = Solana"),
+        ("solved_only" = bool, Query, description = "Only return solved intents, default false")
+    ),
+    responses(
+        (status = 200, description = "Successfully retrieved the stats", body = String),
+        (status = 400, description = "Invalid request parameters")
+    )
+)]
+pub async fn get_stats(query: web::Query<GetStatsQuery>) -> impl Responder {
+    let connection = &mut crate::utils::establish_connection();
+    let query_params = query.into_inner();
+    let period = query_params.period.unwrap_or(0); // Default period if not provided
+    let chain = query_params.chain.unwrap_or(0); // Default chain if not provided
+    let solved_only = query_params.solved_only.unwrap_or(false); // Default chain if not provided
+
+    let result = utils::stats(period.into(), chain.into(), solved_only, connection);
+    HttpResponse::Ok().body(serde_json::to_string(&result).unwrap())
 }
 
 
@@ -474,12 +506,14 @@ async fn main() -> std::io::Result<()> {
             get_intent,
             store_cmc_symbol,
             del_cmc_symbol,
-            get_cmc_symbols
+            get_cmc_symbols,
+            get_stats
         ),
         components(
             schemas(IntentResp),
             schemas(Intent),
             schemas(CmcSymbolsStoreParams),
+            schemas(crate::utils::Stats),
         ),
         tags(
             (name = "todo", description = "Todo management endpoints.")
@@ -491,6 +525,7 @@ async fn main() -> std::io::Result<()> {
     HttpServer::new(move || {
         App::new()
             .service(web::resource("/api/domain/getintents").route(web::get().to(get_intents)))
+            .service(web::resource("/api/domain/getstats").route(web::get().to(get_stats)))
             .service(web::resource("/api/domain/getcmc").route(web::get().to(get_cmc_symbols)))
             .service(web::resource("/api/domain/getintent/{id}").route(web::get().to(get_intent)))
             .service(web::resource("/api/domain/storecmc").route(web::post().to(store_cmc_symbol)))
