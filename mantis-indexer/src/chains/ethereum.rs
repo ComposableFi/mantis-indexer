@@ -304,7 +304,7 @@ pub mod ethereum_chain {
                                     ).map_err(|e| format!("Failed to parse H256: {}", e))?{
                                         return Ok(None);
                                     }
-                                    let t = format!("0x{:?}", topic).to_string();
+                                    let t = format!("0x{:?}", topic_str).to_string();
                                     let log = Log::new(vec![
                                         B256::from_str(&t).unwrap()
                                      ],
