@@ -376,13 +376,15 @@ pub async fn stats(
 
 }
 
-pub fn get_intent_by_id(
-    intent_id_params: String,
+pub fn get_intent_by_intent_id_or_tx_hash(
+    intent_id_or_tx_hash_params: String,
     connection: &mut PgConnection,
 ) -> Vec<SelectSolanaEthIntents> {
     use crate::schema::solana_ethereum_intents::dsl::solana_ethereum_intents;
     let result = solana_ethereum_intents
-        .filter(intent_id.eq(intent_id_params))
+        .filter(
+            intent_id.ilike(&intent_id_or_tx_hash_params)
+                .or(transaction_hash.ilike(&intent_id_or_tx_hash_params)))
         .load::<SelectSolanaEthIntents>(connection)
         .expect("Error loading solana_ethereum_intents");
     return result;

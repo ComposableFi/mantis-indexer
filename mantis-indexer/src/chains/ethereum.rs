@@ -258,21 +258,21 @@ pub mod ethereum_chain {
         let mut filter = Filter::new().select(BlockNumber::Latest);
         filter.topics = [
             Some(ValueOrArray::Array(vec![
-                Some(
-                    hex!("bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287").into(),
-                ),
-                Some(
-                    hex!("bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287").into(),
-                ),
-                Some(
-                    hex!("bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287").into(),
-                ),
-                Some(
-                    hex!("bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287").into(),
-                ),
-                Some(
-                    hex!("bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287").into(),
-                ),
+                // Some(
+                //     hex!("bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287").into(),
+                // ),
+                // Some(
+                //     hex!("bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287").into(),
+                // ),
+                // Some(
+                //     hex!("bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287").into(),
+                // ),
+                // Some(
+                //     hex!("bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287").into(),
+                // ),
+                // Some(
+                //     hex!("bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287").into(),
+                // ),
                 Some(
                     hex!("bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287").into(),
                 ),
@@ -316,34 +316,6 @@ pub mod ethereum_chain {
                                 }
 
                                 println!("topic: {:?}", topic);
-
-                                
-
-                                let cross_chain_msg_solver = fetch_event::<CrossChainMsgSolver>(&topic, data.clone(), CROSS_CHAIN_MSG_SOLVER)?;
-                                if let Some(cross_chain_msg_solver) = cross_chain_msg_solver{
-                                    //store into db
-                                    let amount = U256::from_dec_str(&cross_chain_msg_solver.amount.to_string()).unwrap();
-                                    let amount = amount.as_u64();
-                                    //to u64
-                                    store_eth_event_cross_chain_msg_solver(
-                                        cross_chain_msg_solver.intentId.to_string(),
-                                        cross_chain_msg_solver.winnerSolver,
-                                        cross_chain_msg_solver.token,
-                                        cross_chain_msg_solver.user.to_string(),
-                                        amount as i64,
-                                        connection
-                                    );
-                                    continue;
-                                }
-
-                                let cross_chain_msg_user = fetch_event::<CrossChainMsgUser>(&topic, data.clone(), CROSS_CHAIN_MSG_USER)?;
-                                if let Some(cross_chain_msg_user) = cross_chain_msg_user{
-                                    store_eth_event_cross_chain_msg_user(
-                                        cross_chain_msg_user.intentId.to_string(),
-                                        connection
-                                    );
-                                    continue;
-                                }
 
                                 let funds_escrowed = fetch_event::<FundsEscrowed>(&topic, data.clone(), FUNDS_ESCROWED)?;
                                 if let Some(funds_escrowed) = funds_escrowed{
@@ -396,6 +368,34 @@ pub mod ethereum_chain {
                                     continue;
                                 }
 
+                                let cross_chain_msg_solver = fetch_event::<CrossChainMsgSolver>(&topic, data.clone(), CROSS_CHAIN_MSG_SOLVER)?;
+                                if let Some(cross_chain_msg_solver) = cross_chain_msg_solver{
+                                    //store into db
+                                    let amount = U256::from_dec_str(&cross_chain_msg_solver.amount.to_string()).unwrap();
+                                    let amount = amount.as_u64();
+                                    //to u64
+                                    store_eth_event_cross_chain_msg_solver(
+                                        cross_chain_msg_solver.intentId.to_string(),
+                                        cross_chain_msg_solver.winnerSolver,
+                                        cross_chain_msg_solver.token,
+                                        cross_chain_msg_solver.user.to_string(),
+                                        amount as i64,
+                                        connection
+                                    );
+                                    continue;
+                                }
+
+                                let cross_chain_msg_user = fetch_event::<CrossChainMsgUser>(&topic, data.clone(), CROSS_CHAIN_MSG_USER)?;
+                                if let Some(cross_chain_msg_user) = cross_chain_msg_user{
+                                    store_eth_event_cross_chain_msg_user(
+                                        cross_chain_msg_user.intentId.to_string(),
+                                        connection
+                                    );
+                                    continue;
+                                }
+
+                                
+
                                 let update_intent = fetch_event::<UpdateIntent>(&topic, data.clone(), FUNDS_ESCROWED)?;
                                 if let Some(update_intent) = update_intent{
                                     let intent_id = U256::from_dec_str(&update_intent.intentId.to_string()).unwrap();
@@ -422,17 +422,17 @@ pub mod ethereum_chain {
                                     continue;
                                 }
 
-                                let on_receive_transfer_user = fetch_event::<OnReceiveTransferUser>(&topic, data.clone(), ON_RECEIVE_TRANSFER_USER)?;
-                                if let Some(on_receive_transfer_user) = on_receive_transfer_user{
-                                    //skip
-                                    continue;
-                                }
+                                // let on_receive_transfer_user = fetch_event::<OnReceiveTransferUser>(&topic, data.clone(), ON_RECEIVE_TRANSFER_USER)?;
+                                // if let Some(on_receive_transfer_user) = on_receive_transfer_user{
+                                //     //skip
+                                //     continue;
+                                // }
 
-                                let on_receive_transfer_solver = fetch_event::<OnReceiveTransferSolver>(&topic, data.clone(), ON_RECEIVE_TRANSFER_SOLVER)?;
-                                if let Some(on_receive_transfer_solver) = on_receive_transfer_solver{
-                                    //skip
-                                    continue;
-                                }
+                                // let on_receive_transfer_solver = fetch_event::<OnReceiveTransferSolver>(&topic, data.clone(), ON_RECEIVE_TRANSFER_SOLVER)?;
+                                // if let Some(on_receive_transfer_solver) = on_receive_transfer_solver{
+                                //     //skip
+                                //     continue;
+                                // }
                             }
                         }
                     }

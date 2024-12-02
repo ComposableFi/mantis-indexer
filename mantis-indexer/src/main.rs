@@ -162,9 +162,9 @@ pub async fn get_intents(query: web::Query<GetIntentsQuery>,
 
 #[utoipa::path(
     get,
-    path = "/api/domain/getintent/{id}",
+    path = "/api/domain/getintent/{search}",
     params(
-        ("id" = String, Path, description = "The intent ID to fetch")
+        ("search" = String, Path, description = "Intent id or tx hash")
     ),
     responses(
         (status = 200, description = "Successfully retrieved the intent", body = IntentResp),
@@ -173,11 +173,11 @@ pub async fn get_intents(query: web::Query<GetIntentsQuery>,
     )
 )]
 pub async fn get_intent(
-    id: web::Path<String>,   // Extracting intent_id from the URL path
+    search: web::Path<String>,   // Extracting intent_id from the URL path
 ) -> impl Responder {
     let connection = &mut crate::utils::establish_connection();
     // Fetch the intent by ID using the provided function
-    let result = utils::get_intent_by_id(id.into_inner(), connection);
+    let result = utils::get_intent_by_intent_id_or_tx_hash(search.into_inner(), connection);
 
     for i in result {
         let current_time = chrono::Utc::now().timestamp();
@@ -527,7 +527,7 @@ async fn main() -> std::io::Result<()> {
             .service(web::resource("/api/domain/getintents").route(web::get().to(get_intents)))
             .service(web::resource("/api/domain/getstats").route(web::get().to(get_stats)))
             .service(web::resource("/api/domain/getcmc").route(web::get().to(get_cmc_symbols)))
-            .service(web::resource("/api/domain/getintent/{id}").route(web::get().to(get_intent)))
+            .service(web::resource("/api/domain/getintent/{search}").route(web::get().to(get_intent)))
             .service(web::resource("/api/domain/storecmc").route(web::post().to(store_cmc_symbol)))
             .service(web::resource("/api/domain/deletecmc").route(web::post().to(del_cmc_symbol)))
             .service(
