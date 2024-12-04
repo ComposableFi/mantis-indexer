@@ -5,6 +5,7 @@ edition = "2021"
 
 [dependencies]
 actix-web = "4"
+actix-cors = "0.6"
 utoipa-swagger-ui = { version = "3", features = ["actix-web"] }
 utoipa = { version = "3.3.0", features = ["actix_extras"] }
 actix-multipart = "0.6.0"
