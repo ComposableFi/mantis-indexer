@@ -1,6 +1,12 @@
-use std::{env, rc::Rc};
+use std::{env, rc::Rc, str::FromStr};
 
 use solana_sdk::{bs58, signature::{read_keypair_file, Keypair}};
+use alloy_primitives::{Log, B256};
+
+#[test]
+pub fn test_hex(){
+    B256::from_str("0xbbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287").expect("should");
+}
 
 // use crate::{chains::solana_cancel_intent::user_cancel_intent, ethereum::ethereum_chain::ethereum_cancel_intent, ESCROW_SC_ETHEREUM};
 

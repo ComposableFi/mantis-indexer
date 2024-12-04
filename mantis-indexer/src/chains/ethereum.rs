@@ -304,11 +304,10 @@ pub mod ethereum_chain {
                                     ).map_err(|e| format!("Failed to parse H256: {}", e))?{
                                         return Ok(None);
                                     }
-                                    let t = format!("0x{:?}", topic_str).to_string();
                                     let log = Log::new(vec![
-                                        B256::from_str(&t).unwrap()
+                                        B256::from_str("0xbbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287").unwrap()
                                      ],
-                                        hex::decode(data.clone()).unwrap().into()
+                                        hex::decode(data).unwrap().into()
                                      ).unwrap();
                                     let event = T::decode_log_object(&log, true)
                                         .map_err(|e| format!("Failed to decode log object: {}", e))?; 
@@ -316,6 +315,79 @@ pub mod ethereum_chain {
                                 }
 
                                 println!("topic: {:?}", topic);
+
+
+                                if let Some(topic) = topics.get(0) {
+                                    if topic == &H256::from_str(
+                                        "bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287",
+                                    )
+                                    .map_err(|e| format!("Failed to parse H256: {}", e))?
+                                    {
+                                        let log = Log::new(vec![
+                                            B256::from_str("0xbbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287").unwrap()
+                                         ],
+                                            hex::decode(data.clone()).unwrap().into()
+                                         ).unwrap();
+                                        let event = FundsEscrowed::decode_log_object(&log, true)
+                                            .map_err(|e| format!("Failed to decode log object: {}", e))?; 
+    
+                                        let intent_id = U256::from_dec_str(&event.intentId.to_string()).unwrap();
+    
+                                        sleep(Duration::from_millis(500)).await;
+
+                                        let intent = get_intent_info(client.clone(), intent_id).await;
+                                        let token_in_price = crate::price_client::get_price(intent.token_in.to_string()).await.unwrap_or(None);
+                                        let token_in_price = match token_in_price{
+                                            Some(token_in_price) => {
+                                                Some(token_in_price.price)
+                                            }
+                                            None => {
+                                                None
+                                            }
+                                        };
+                                        let token_out_price = crate::price_client::get_price(intent.token_out.to_string()).await.unwrap_or(None);
+                                        let token_out_price = match token_out_price{
+                                            Some(token_out_price) => {
+                                                Some(token_out_price.price)
+                                            }
+                                            None => {
+                                                None
+                                            }
+                                        };
+                                        let db_eth_intent = SolanaEthIntents {
+                                            intent_id: intent_id.to_string(),
+                                            is_cancelled: false,
+                                            is_solved: false,
+                                            user_in: intent.src_user.clone().to_string(),
+                                            user_out: intent.dst_user.clone(),
+                                            token_in: intent.token_in.clone().to_string(),
+                                            price_token_in: token_in_price,
+                                            amount_in: intent.amount_in.as_u64() as i64,
+                                            token_out: intent.token_out.clone(),
+                                            price_token_out: token_out_price,
+                                            amount_out: intent.amount_out.as_u64() as i64,
+                                            winner_solver: intent.dst_user,
+                                            creation_timestamp_in_sec: 0,
+                                            timeout_timestamp_in_sec: intent.timeout.as_u64() as i64,
+                                            cancelled_timestamp_in_sec: None,
+                                            solved_timestamp_in_sec: None,
+                                            single_domain: false,
+                                            solver_transfer_data_winner_solver: None,
+                                            solver_transfer_data_token: None,
+                                            solver_transfer_data_user: None,
+                                            solver_transfer_data_amount: None,
+                                            transaction_hash: tx_hash.to_string(),
+                                            chain_id: 0, //0 for ethereum, 1 for solana
+                                        };
+                                        log::warn!("Storing funds escrowed event");
+                                        store_eth_event(db_eth_intent, connection);
+                                        continue;
+    
+                                        
+                                        
+                                    }
+                                }
+                                
 
                                 let funds_escrowed = fetch_event::<FundsEscrowed>(&topic, data.clone(), FUNDS_ESCROWED)?;
                                 if let Some(funds_escrowed) = funds_escrowed{
