@@ -493,6 +493,25 @@ pub fn update_eth_event_send_funds_to_user_event(
         .execute(connection);
 }
 
+pub fn update_eth_event_send_funds_to_user_event_cross_chain(
+    // event: IntentStoreEthereumEvents,
+    intent_id_params: String,
+    // winner_solver_params: String,
+    connection: &mut PgConnection,
+) {
+    use crate::schema::solana_ethereum_intents::dsl::solana_ethereum_intents;
+    use crate::schema::solana_ethereum_intents::dsl::*;
+    let current_time = chrono::Utc::now().timestamp();
+    let _ = diesel::update(solana_ethereum_intents.filter(intent_id.eq(intent_id_params)))
+        .set((
+            // winner_solver.eq(winner_solver_params), 
+            is_solved.eq(true),
+            single_domain.eq(true),
+            solved_timestamp_in_sec.eq(current_time),
+        ))
+        .execute(connection);
+}
+
 pub async fn store_solana_events(
     events: Vec<Event>,
     connection: &mut PgConnection,

@@ -15,6 +15,7 @@ pub mod ethereum_chain {
     use alloy_primitives::{Log, B256};
     use alloy_sol_types::sol;
     use alloy_sol_types::SolEvent;
+    use bridge_escrow::events::SendFundsToUserCrossChain;
     use ethers::prelude::abigen;
     use ethers::prelude::*;
     use ethers::utils::hash_message;
@@ -31,13 +32,13 @@ pub mod ethereum_chain {
 
     static ETHEREUM_BLOCK_NUMBER: AtomicU64 = AtomicU64::new(0);
 
-    const CROSS_CHAIN_MSG_SOLVER: &str = "bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287";
-    const CROSS_CHAIN_MSG_USER: &str = "bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287";
-    const FUNDS_ESCROWED: &str = "bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287";
-    const UPDATE_INTENT: &str = "bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287";
-    const SEND_FUNDS_TO_USER_EVENT: &str = "bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287";
-    const ON_RECEIVE_TRANSFER_USER: &str = "bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287";
-    const ON_RECEIVE_TRANSFER_SOLVER: &str = "bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287";
+    // const CROSS_CHAIN_MSG_SOLVER: &str = "bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287";
+    // const CROSS_CHAIN_MSG_USER: &str = "bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287";
+    // const FUNDS_ESCROWED: &str = "bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287";
+    // const UPDATE_INTENT: &str = "bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287";
+    // const SEND_FUNDS_TO_USER_EVENT: &str = "bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287";
+    // const ON_RECEIVE_TRANSFER_USER: &str = "bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287";
+    // const ON_RECEIVE_TRANSFER_SOLVER: &str = "bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287";
 
     sol! {
         #[derive(Debug)]
@@ -258,23 +259,20 @@ pub mod ethereum_chain {
         let mut filter = Filter::new().select(BlockNumber::Latest);
         filter.topics = [
             Some(ValueOrArray::Array(vec![
-                // Some(
-                //     hex!("bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287").into(),
-                // ),
-                // Some(
-                //     hex!("bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287").into(),
-                // ),
-                // Some(
-                //     hex!("bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287").into(),
-                // ),
-                // Some(
-                //     hex!("bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287").into(),
-                // ),
-                // Some(
-                //     hex!("bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287").into(),
-                // ),
                 Some(
                     hex!("bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287").into(),
+                ),
+                Some(
+                    hex!("fd13724b7777811248500abdeb67b68ca991ee30231bab21126eb5eba390a93c").into(),
+                ),
+                Some(
+                    hex!("7d56367b8da0168084b65de64e783686a3a2548a35e771284b5fce7a83e94a61").into(),
+                ),
+                Some(
+                    hex!("69c400fdb055bc268056963cf3efc35481c65b0e50e39407d150445360cae82d").into(),
+                ),
+                Some(
+                    hex!("e45c48c29bab7a3b7ce5a8ca85ecf183867777b1bcb5b7e6e61bb8ca9b20f91a").into(),
                 ),
             ])),
             None,
@@ -297,7 +295,7 @@ pub mod ethereum_chain {
 
                             if let Some(topic) = topics.get(0) {
 
-                                fn fetch_event<T: SolEvent>(topic: &H256, data: String, topic_str: &str) -> Result<Option<T>, String> {
+                                fn fetch_event<T: SolEvent>(topic: &H256, data: String, topic_str: &str, from_str: &str) -> Result<Option<T>, String> {
                                     println!("topic: {:?}", topic);
                                     if topic != &H256::from_str(
                                         topic_str,
@@ -305,8 +303,10 @@ pub mod ethereum_chain {
                                         return Ok(None);
                                     }
                                     let log = Log::new(vec![
-                                        B256::from_str("0xbbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287").unwrap()
+                                        B256::from_str(from_str).unwrap()
                                      ],
+
+
                                         hex::decode(data).unwrap().into()
                                      ).unwrap();
                                     let event = T::decode_log_object(&log, true)
@@ -389,86 +389,86 @@ pub mod ethereum_chain {
                                 }
                                 
 
-                                let funds_escrowed = fetch_event::<FundsEscrowed>(&topic, data.clone(), FUNDS_ESCROWED)?;
-                                if let Some(funds_escrowed) = funds_escrowed{
-                                    let intent_id = U256::from_dec_str(&funds_escrowed.intentId.to_string()).unwrap();
-                                    let intent = get_intent_info(client.clone(), intent_id).await;
-                                    let token_in_price = crate::price_client::get_price(intent.token_in.to_string()).await.unwrap_or(None);
-                                    let token_in_price = match token_in_price{
-                                        Some(token_in_price) => {
-                                            Some(token_in_price.price)
-                                        }
-                                        None => {
-                                            None
-                                        }
-                                    };
-                                    let token_out_price = crate::price_client::get_price(intent.token_out.to_string()).await.unwrap_or(None);
-                                    let token_out_price = match token_out_price{
-                                        Some(token_out_price) => {
-                                            Some(token_out_price.price)
-                                        }
-                                        None => {
-                                            None
-                                        }
-                                    };
-                                    let db_eth_intent = SolanaEthIntents {
-                                        intent_id: funds_escrowed.intentId.to_string(),
-                                        is_cancelled: false,
-                                        is_solved: false,
-                                        user_in: intent.src_user.clone().to_string(),
-                                        user_out: intent.dst_user.clone(),
-                                        token_in: intent.token_in.clone().to_string(),
-                                        price_token_in: token_in_price,
-                                        amount_in: intent.amount_in.as_u64() as i64,
-                                        token_out: intent.token_out.clone(),
-                                        price_token_out: token_out_price,
-                                        amount_out: intent.amount_out.as_u64() as i64,
-                                        winner_solver: intent.dst_user,
-                                        creation_timestamp_in_sec: 0,
-                                        timeout_timestamp_in_sec: intent.timeout.as_u64() as i64,
-                                        cancelled_timestamp_in_sec: None,
-                                        solved_timestamp_in_sec: None,
-                                        single_domain: false,
-                                        solver_transfer_data_winner_solver: None,
-                                        solver_transfer_data_token: None,
-                                        solver_transfer_data_user: None,
-                                        solver_transfer_data_amount: None,
-                                        transaction_hash: tx_hash.to_string(),
-                                        chain_id: 0, //0 for ethereum, 1 for solana
-                                    };
-                                    store_eth_event(db_eth_intent, connection);
-                                    continue;
-                                }
+                                // let funds_escrowed = fetch_event::<FundsEscrowed>(&topic, data.clone(), FUNDS_ESCROWED)?;
+                                // if let Some(funds_escrowed) = funds_escrowed{
+                                //     let intent_id = U256::from_dec_str(&funds_escrowed.intentId.to_string()).unwrap();
+                                //     let intent = get_intent_info(client.clone(), intent_id).await;
+                                //     let token_in_price = crate::price_client::get_price(intent.token_in.to_string()).await.unwrap_or(None);
+                                //     let token_in_price = match token_in_price{
+                                //         Some(token_in_price) => {
+                                //             Some(token_in_price.price)
+                                //         }
+                                //         None => {
+                                //             None
+                                //         }
+                                //     };
+                                //     let token_out_price = crate::price_client::get_price(intent.token_out.to_string()).await.unwrap_or(None);
+                                //     let token_out_price = match token_out_price{
+                                //         Some(token_out_price) => {
+                                //             Some(token_out_price.price)
+                                //         }
+                                //         None => {
+                                //             None
+                                //         }
+                                //     };
+                                //     let db_eth_intent = SolanaEthIntents {
+                                //         intent_id: funds_escrowed.intentId.to_string(),
+                                //         is_cancelled: false,
+                                //         is_solved: false,
+                                //         user_in: intent.src_user.clone().to_string(),
+                                //         user_out: intent.dst_user.clone(),
+                                //         token_in: intent.token_in.clone().to_string(),
+                                //         price_token_in: token_in_price,
+                                //         amount_in: intent.amount_in.as_u64() as i64,
+                                //         token_out: intent.token_out.clone(),
+                                //         price_token_out: token_out_price,
+                                //         amount_out: intent.amount_out.as_u64() as i64,
+                                //         winner_solver: intent.dst_user,
+                                //         creation_timestamp_in_sec: 0,
+                                //         timeout_timestamp_in_sec: intent.timeout.as_u64() as i64,
+                                //         cancelled_timestamp_in_sec: None,
+                                //         solved_timestamp_in_sec: None,
+                                //         single_domain: false,
+                                //         solver_transfer_data_winner_solver: None,
+                                //         solver_transfer_data_token: None,
+                                //         solver_transfer_data_user: None,
+                                //         solver_transfer_data_amount: None,
+                                //         transaction_hash: tx_hash.to_string(),
+                                //         chain_id: 0, //0 for ethereum, 1 for solana
+                                //     };
+                                //     store_eth_event(db_eth_intent, connection);
+                                //     continue;
+                                // }
 
-                                let cross_chain_msg_solver = fetch_event::<CrossChainMsgSolver>(&topic, data.clone(), CROSS_CHAIN_MSG_SOLVER)?;
-                                if let Some(cross_chain_msg_solver) = cross_chain_msg_solver{
-                                    //store into db
-                                    let amount = U256::from_dec_str(&cross_chain_msg_solver.amount.to_string()).unwrap();
-                                    let amount = amount.as_u64();
-                                    //to u64
-                                    store_eth_event_cross_chain_msg_solver(
-                                        cross_chain_msg_solver.intentId.to_string(),
-                                        cross_chain_msg_solver.winnerSolver,
-                                        cross_chain_msg_solver.token,
-                                        cross_chain_msg_solver.user.to_string(),
-                                        amount as i64,
-                                        connection
-                                    );
-                                    continue;
-                                }
+                                // let cross_chain_msg_solver = fetch_event::<CrossChainMsgSolver>(&topic, data.clone(), CROSS_CHAIN_MSG_SOLVER)?;
+                                // if let Some(cross_chain_msg_solver) = cross_chain_msg_solver{
+                                //     //store into db
+                                //     let amount = U256::from_dec_str(&cross_chain_msg_solver.amount.to_string()).unwrap();
+                                //     let amount = amount.as_u64();
+                                //     //to u64
+                                //     store_eth_event_cross_chain_msg_solver(
+                                //         cross_chain_msg_solver.intentId.to_string(),
+                                //         cross_chain_msg_solver.winnerSolver,
+                                //         cross_chain_msg_solver.token,
+                                //         cross_chain_msg_solver.user.to_string(),
+                                //         amount as i64,
+                                //         connection
+                                //     );
+                                //     continue;
+                                // }
 
-                                let cross_chain_msg_user = fetch_event::<CrossChainMsgUser>(&topic, data.clone(), CROSS_CHAIN_MSG_USER)?;
-                                if let Some(cross_chain_msg_user) = cross_chain_msg_user{
-                                    store_eth_event_cross_chain_msg_user(
-                                        cross_chain_msg_user.intentId.to_string(),
-                                        connection
-                                    );
-                                    continue;
-                                }
+                                // let cross_chain_msg_user = fetch_event::<CrossChainMsgUser>(&topic, data.clone(), CROSS_CHAIN_MSG_USER)?;
+                                // if let Some(cross_chain_msg_user) = cross_chain_msg_user{
+                                //     store_eth_event_cross_chain_msg_user(
+                                //         cross_chain_msg_user.intentId.to_string(),
+                                //         connection
+                                //     );
+                                //     continue;
+                                // }
 
                                 
 
-                                let update_intent = fetch_event::<UpdateIntent>(&topic, data.clone(), FUNDS_ESCROWED)?;
+                                let update_intent = fetch_event::<UpdateIntent>(&topic, data.clone(), "69c400fdb055bc268056963cf3efc35481c65b0e50e39407d150445360cae82d", "0x69c400fdb055bc268056963cf3efc35481c65b0e50e39407d150445360cae82d")?;
                                 if let Some(update_intent) = update_intent{
                                     let intent_id = U256::from_dec_str(&update_intent.intentId.to_string()).unwrap();
                                     let intent = get_intent_info(client.clone(), intent_id).await;
@@ -485,7 +485,7 @@ pub mod ethereum_chain {
                                     continue;
                                 }
 
-                                let send_funds_to_user_event = fetch_event::<SendFundsToUserEvent>(&topic, data.clone(), SEND_FUNDS_TO_USER_EVENT)?;
+                                let send_funds_to_user_event = fetch_event::<SendFundsToUserEvent>(&topic, data.clone(), "fd13724b7777811248500abdeb67b68ca991ee30231bab21126eb5eba390a93c", "0xfd13724b7777811248500abdeb67b68ca991ee30231bab21126eb5eba390a93c")?;
                                 if let Some(send_funds_to_user_event) = send_funds_to_user_event{
                                     update_eth_event_send_funds_to_user_event(send_funds_to_user_event.intent_id.to_string(),
                                     send_funds_to_user_event.winnerSolver.clone().to_string(),
