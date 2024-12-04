@@ -525,13 +525,13 @@ async fn main() -> std::io::Result<()> {
     let openapi = ApiDoc::openapi();
     HttpServer::new(move || {
         App::new()
-            // .wrap(
-            //     Cors::default()
-            //         .allow_any_origin() // Allow requests from any origin
-            //         .allow_any_method() // Allow any HTTP method (GET, POST, etc.)
-            //         .allow_any_header() // Allow any header
-            //         .max_age(3600),     // Cache the CORS preflight response for 1 hour
-            // )
+            .wrap(
+                Cors::default()
+                    .allow_any_origin() // Allow requests from any origin
+                    .allow_any_method() // Allow any HTTP method (GET, POST, etc.)
+                    .allow_any_header() // Allow any header
+                    .max_age(3600),     // Cache the CORS preflight response for 1 hour
+            )
             .service(web::resource("/api/domain/getintents").route(web::get().to(get_intents)))
             .service(web::resource("/api/domain/getstats").route(web::get().to(get_stats)))
             .service(web::resource("/api/domain/getcmc").route(web::get().to(get_cmc_symbols)))
