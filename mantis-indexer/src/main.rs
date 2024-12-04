@@ -118,7 +118,7 @@ pub async fn get_intents(query: web::Query<GetIntentsQuery>,
             2
         } else if i.is_solved {
             3
-        } else if i.timeout_timestamp_in_sec > current_time{
+        } else if current_time > i.timeout_timestamp_in_sec{
             //check if pending but maybe expired
             1
         }
