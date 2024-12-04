@@ -358,9 +358,9 @@ pub mod ethereum_chain {
                                             intent_id: intent_id.to_string(),
                                             is_cancelled: false,
                                             is_solved: false,
-                                            user_in: intent.src_user.clone().to_string(),
+                                            user_in: format!("{:?}", intent.src_user),
                                             user_out: intent.dst_user.clone(),
-                                            token_in: intent.token_in.clone().to_string(),
+                                            token_in: format!("{:?}", intent.token_in),
                                             price_token_in: token_in_price,
                                             amount_in: intent.amount_in.as_u64() as i64,
                                             token_out: intent.token_out.clone(),
@@ -376,7 +376,7 @@ pub mod ethereum_chain {
                                             solver_transfer_data_token: None,
                                             solver_transfer_data_user: None,
                                             solver_transfer_data_amount: None,
-                                            transaction_hash: tx_hash.to_string(),
+                                            transaction_hash: format!("{:?}", tx_hash),
                                             chain_id: 0, //0 for ethereum, 1 for solana
                                         };
                                         log::warn!("Storing funds escrowed event");
