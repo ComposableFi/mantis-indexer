@@ -470,6 +470,8 @@ pub fn update_eth_event(
             token_out.eq(token_out_params),
             amount_out.eq(amount_out_params),
             winner_solver.eq(winner_solver_params), 
+            is_solved.eq(true),
+            solved_timestamp_in_sec.eq(chrono::Utc::now().timestamp()),
         ))
         .execute(connection);
 }

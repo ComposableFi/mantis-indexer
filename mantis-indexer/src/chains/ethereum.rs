@@ -351,6 +351,12 @@ pub mod ethereum_chain {
                                                 None
                                             }
                                         };
+                                        // let current_time = chrono::Utc::now().timestamp();
+                                        //current time in sec 
+                                        let current_time = time::SystemTime::now()
+                                            .duration_since(time::UNIX_EPOCH)
+                                            .unwrap()
+                                            .as_secs();
                                         let db_eth_intent = SolanaEthIntents {
                                             intent_id: intent_id.to_string(),
                                             is_cancelled: false,
@@ -364,7 +370,7 @@ pub mod ethereum_chain {
                                             price_token_out: token_out_price,
                                             amount_out: intent.amount_out.as_u64() as i64,
                                             winner_solver: intent.dst_user,
-                                            creation_timestamp_in_sec: 0,
+                                            creation_timestamp_in_sec: current_time as i64,
                                             timeout_timestamp_in_sec: intent.timeout.as_u64() as i64,
                                             cancelled_timestamp_in_sec: None,
                                             solved_timestamp_in_sec: None,
