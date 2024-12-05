@@ -603,8 +603,63 @@ pub async fn store_solana_events(
                 }
 
                 let e = e2;
+
+
                 use crate::schema::solana_ethereum_intents::dsl::solana_ethereum_intents;
+                //parse into u64
+                let amount_out_var: i64 = e.intent.amount_out.parse::<i64>().unwrap_or(0);
+                // let symbol_in = get_cmc_symbol_by_smart_contract_address(e.intent.token_in.to_string(), connection);
+                // let symbol_out = get_cmc_symbol_by_smart_contract_address(e.intent.token_out.to_string(), connection);
+                let token_in_price = crate::price_client::get_price(e.intent.token_in.to_string()).await.unwrap_or(None);
+                let token_in_price = match token_in_price{
+                    Some(x) => Some(x.price),
+                    None => None,
+                };
+                let token_out_price = crate::price_client::get_price(e.intent.token_out.to_string()).await.unwrap_or(None);
+                let token_out_price = match token_out_price{
+                    Some(x) => Some(x.price),
+                    None => None,
+                };
                 let current_time = chrono::Utc::now().timestamp();
+                // crate::price_client::
+                let solana_intents_item = crate::models::SolanaEthIntents {
+                    intent_id: e.intent.intent_id.clone(),
+                    user_in: e.intent.user_in.to_string(),
+                    user_out: e.intent.user_out,
+                    token_in: e.intent.token_in.to_string(),
+                    price_token_in: token_in_price,
+                    amount_in: e.intent.amount_in as i64,
+                    token_out: e.intent.token_out.to_string(),
+                    price_token_out: token_out_price,
+                    amount_out: amount_out_var,
+                    winner_solver: e.intent.winner_solver,
+                    creation_timestamp_in_sec: e.intent.creation_timestamp_in_sec as i64,
+                    timeout_timestamp_in_sec: e.intent.timeout_timestamp_in_sec as i64,
+                    single_domain: e.intent.single_domain,
+                    transaction_hash: transaction_hash_params.clone(),
+                    is_cancelled: false,
+                    is_solved: true,
+                    cancelled_timestamp_in_sec: None,
+                    solved_timestamp_in_sec: Some(current_time),
+                    solver_transfer_data_winner_solver: None,
+                    solver_transfer_data_token: None,
+                    solver_transfer_data_user: None,
+                    solver_transfer_data_amount: None,
+                    chain_id: 1, //0 for ethereum, 1 for solana
+                };
+                let result = diesel::insert_into(solana_ethereum_intents)
+                    .values(solana_intents_item)
+                    .execute(connection);
+                log::warn!("Solana Eth Intent table: {:?}", e.intent.intent_id.clone());
+                println!("Solana Eth Intent table: {:?}", e.intent.intent_id);
+                if result.is_err(){
+                    println!("Solana Eth Intent table: {:?}", e.intent.intent_id.clone());
+                    log::error!("Solana Eth Intent table: {:?}", e.intent.intent_id.clone());
+                    log::error!("Solana Eth Intent table: {:?}", result);
+                }
+
+
+                
                 let result = diesel::update(solana_ethereum_intents.filter(intent_id.eq(e.intent.intent_id)))
                     .set((
                         is_solved.eq(true),
