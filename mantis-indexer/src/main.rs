@@ -113,12 +113,16 @@ pub async fn get_intents(query: web::Query<GetIntentsQuery>,
     let mut ret = vec![];
     for i in result {
         let current_time = chrono::Utc::now().timestamp();
+        let mut timeout_timestamp_in_sec = i.timeout_timestamp_in_sec;
+        if  i.chain_id == 0{
+            timeout_timestamp_in_sec = i.creation_timestamp_in_sec + timeout_timestamp_in_sec;
+        }
         //status 0 - pending, 1 - timeout, 2 - cancelled, 3 - solved
         let status = if i.is_cancelled {
             2
         } else if i.is_solved {
             3
-        } else if current_time > i.timeout_timestamp_in_sec{
+        } else if current_time > timeout_timestamp_in_sec{
             //check if pending but maybe expired
             1
         }
