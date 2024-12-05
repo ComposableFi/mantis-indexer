@@ -256,7 +256,7 @@ pub mod ethereum_chain {
             .await
             .map_err(|e| format!("Failed to subscribe to blocks: {}", e))?;
 
-        let mut filter = Filter::new().select(BlockNumber::Finalized);
+        let mut filter = Filter::new().select(BlockNumber::Latest);
         filter.topics = [
             Some(ValueOrArray::Array(vec![
                 Some(
