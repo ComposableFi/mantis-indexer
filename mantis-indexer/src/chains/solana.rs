@@ -156,7 +156,8 @@ pub mod solana_chain {
         loop {
             println!("Listening for Solana events in loop");
             let ws_url =
-                "ws://mainnet.helius-rpc.com/?api-key=5ae782d8-6bf6-489c-b6df-ef7e6289e193";
+                "ws://mainnet.helius-rpc.com/?api-key=66e40465-1f5b-4fb0-a84b-2175801a5ac4";
+            log::warn!("Connecting to Solana websocket at {}", ws_url);
             let (ws_stream, _) = connect_async(ws_url)
                 .await
                 .map_err(|e| format!("Failed to connect: {}", e))?;
