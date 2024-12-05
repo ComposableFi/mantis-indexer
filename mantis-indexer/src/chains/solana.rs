@@ -169,7 +169,7 @@ pub mod solana_chain {
                 "method": "logsSubscribe",
                 "params": [
                     { "mentions": [bridge_escrow::ID.to_string()] },
-                    { "commitment": "finalized" }
+                    { "commitment": "confirmed" }
                 ]
             });
 
@@ -190,7 +190,6 @@ pub mod solana_chain {
 
                                     let parsed: Result<Value, _> = serde_json::from_str(&text);
 
-                                    
                                     let mut transaction_hash = text.to_string();
                                     if let Ok(parsed) = parsed{
                                         if let Some(signature) = parsed
@@ -215,7 +214,7 @@ pub mod solana_chain {
                                         log::error!("Failed to parse JSON");
                                         log::error!("Text: {:?}", text);
                                     }
-                                    
+
                                     // let transaction_hash = log.split("Transaction Signature: ").collect::<Vec<&str>>()[1].to_string();
                                     crate::utils::store_solana_events(events.0, connection, transaction_hash).await;
                                     continue;
@@ -296,19 +295,19 @@ pub mod solana_chain {
 
         (events, height)
     }
-    
+
     // pub async fn decode_event(log: String) -> Result<Intent, String> {
     //     // Extract events from the log
     //     sleep(Duration::from_millis(100));
     //     let (eves, _height) = get_events_from_logs(vec![log]);
-    
+
     //     // Check if there are events
     //     if eves.is_empty() {
     //         return Err("No events found".to_string());
     //     }
-    
+
     //     let event = &eves[0];
-        
+
     //     let intent = event.intent.clone();
     //     return Ok(intent);
     // }

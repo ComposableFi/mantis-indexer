@@ -79,7 +79,7 @@ pub const MANTIS_INDEXER_ADMIN2024: &str = "MantisIndexerAdmin2024";
 
 #[utoipa::path(
     get,
-    path = "/api/domain/getintents", 
+    path = "/api/domain/getintents",
     params(
         ("search" = String, Query, description = "Search term to filter intents"),
         ("period" = u8, Query, description = "Period filter, 0 = All, 1 = Today, 2 = Last 7 days, 3 = Last 30 days"),
@@ -104,11 +104,11 @@ pub async fn get_intents(query: web::Query<GetIntentsQuery>,
 
     search = search.trim().to_string();
 
-    let result = utils::get_eth_solana_intents(search, 
-        period.into(), 
-        chain.into(), 
-        limit, 
-        page, 
+    let result = utils::get_eth_solana_intents(search,
+        period.into(),
+        chain.into(),
+        limit,
+        page,
         connection);
     let mut ret = vec![];
     for i in result {
@@ -125,8 +125,8 @@ pub async fn get_intents(query: web::Query<GetIntentsQuery>,
         else {
             0
         };
-        
-        
+
+
         let ret_item = Intent{
             id: i.id,
             intent_id: i.intent_id,
@@ -218,7 +218,7 @@ pub async fn get_intent(
         let x = IntentResp{
             data: vec![ret_item]
         };
-    
+
         return HttpResponse::Ok().body(serde_json::to_string(&x).unwrap());
     }
     return HttpResponse::NotFound().finish();
@@ -262,10 +262,10 @@ pub async fn store_cmc_symbol(
     if post_params.secret != MANTIS_INDEXER_ADMIN2024 {
         return HttpResponse::BadRequest().body("Invalid secret");
     }
-    
+
     let result = utils::insert_cmc_symbol(
-        post_params.smart_contract_address, 
-        post_params.cmc_symbol, 
+        post_params.smart_contract_address,
+        post_params.cmc_symbol,
         connection);
     if result.is_ok() {
         return HttpResponse::Ok().body("Successfully stored the CmcSymbol");
@@ -298,7 +298,7 @@ pub async fn del_cmc_symbol(
     if post_params.secret != MANTIS_INDEXER_ADMIN2024 {
         return HttpResponse::BadRequest().body("Invalid secret");
     }
-    
+
     let result = utils::delete_cmc_symbol(
         post_params.smart_contract_address,
         connection);
@@ -395,8 +395,7 @@ async fn main2() {
     // }
 }
 
-// #[tokio::main]
-#[actix_web::main]
+#[actix_web::main(flavor = "multi_thread", thread_count = 4)]
 async fn main() -> std::io::Result<()> {
     dotenv::dotenv().ok();
     init_system().await;
@@ -496,8 +495,6 @@ async fn main() -> std::io::Result<()> {
             Err(e) => panic!("Solana listening failed with error: {}", e),
         }
     });
-
-    
 
     #[derive(OpenApi)]
     #[openapi(

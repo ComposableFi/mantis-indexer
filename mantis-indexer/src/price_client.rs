@@ -13,7 +13,7 @@ pub async fn get_price(smart_contract: String) -> Result<Option<PriceResult>, re
     //todo
     let api_key = "mantis_sk_HLDwkry9dNhIpW7gOFWNt5ytc20GPPId8PmJGWYfmplE";
     let mut url = Url::parse("https://api.simplehash.com/api/v0/fungibles/assets").unwrap();
-    
+
     //if it starts with 0x then it is eth
     let smart_contract = if smart_contract.starts_with("0x"){
         format!("ethereum.{}", smart_contract)
@@ -21,11 +21,11 @@ pub async fn get_price(smart_contract: String) -> Result<Option<PriceResult>, re
     else{
         format!("solana.{}", smart_contract)
     };
-	
+
     let mut query_params = HashMap::new();
     query_params.insert("fungible_ids", smart_contract.clone());
     query_params.insert("include_prices", "1".to_string());
-    
+
 
     url.set_query(Some(&query_params.iter().map(|(k, v)| format!("{}={}", k, v)).collect::<Vec<_>>().join("&")));
 
@@ -37,10 +37,10 @@ pub async fn get_price(smart_contract: String) -> Result<Option<PriceResult>, re
         .text().await?;
 
 	log::debug!("Response from coinmarketcap: {:?}", resp);
-    
+
     let parsed: Result<SimplehashPriceResp, _> = serde_json::from_str(&resp);
 
-    if parsed.is_err(){
+    if parsed.is_err() {
         log::warn!("Failed parsed response simplehash for address {}", smart_contract);
         log::warn!("Response: {:?}", resp);
         return Ok(None);
@@ -69,7 +69,7 @@ pub async fn get_price(smart_contract: String) -> Result<Option<PriceResult>, re
         log::warn!("No prices for address {}", smart_contract);
     }
 
-    
+
     return Ok(None)
 }
 

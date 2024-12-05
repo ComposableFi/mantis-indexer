@@ -133,7 +133,7 @@ pub mod ethereum_chain {
             "type": "function"
         }]"#,
     );
-    
+
     struct IntentInfo {
         token_in: Address,
         amount_in: U256,
@@ -185,7 +185,7 @@ pub mod ethereum_chain {
             single_domain,
             accounts,
         );
-        
+
         println!("cancel: {intent_id}, {single_domain}, {str_accounts}");
 
         let pending_tx = contract.send();
@@ -256,7 +256,7 @@ pub mod ethereum_chain {
             .await
             .map_err(|e| format!("Failed to subscribe to blocks: {}", e))?;
 
-        let mut filter = Filter::new().select(BlockNumber::Latest);
+        let mut filter = Filter::new().select(BlockNumber::Finalized);
         filter.topics = [
             Some(ValueOrArray::Array(vec![
                 Some(
@@ -305,17 +305,14 @@ pub mod ethereum_chain {
                                     let log = Log::new(vec![
                                         B256::from_str(from_str).unwrap()
                                      ],
-
-
                                         hex::decode(data).unwrap().into()
                                      ).unwrap();
                                     let event = T::decode_log_object(&log, true)
-                                        .map_err(|e| format!("Failed to decode log object: {}", e))?; 
+                                        .map_err(|e| format!("Failed to decode log object: {}", e))?;
                                     Ok(Some(event))
                                 }
 
                                 println!("topic: {:?}", topic);
-
 
                                 if let Some(topic) = topics.get(0) {
                                     if topic == &H256::from_str(
@@ -329,10 +326,10 @@ pub mod ethereum_chain {
                                             hex::decode(data.clone()).unwrap().into()
                                          ).unwrap();
                                         let event = FundsEscrowed::decode_log_object(&log, true)
-                                            .map_err(|e| format!("Failed to decode log object: {}", e))?; 
-    
+                                            .map_err(|e| format!("Failed to decode log object: {}", e))?;
+
                                         let intent_id = U256::from_dec_str(&event.intentId.to_string()).unwrap();
-    
+
                                         sleep(Duration::from_millis(500)).await;
 
                                         let intent = get_intent_info(client.clone(), intent_id).await;
@@ -382,12 +379,9 @@ pub mod ethereum_chain {
                                         log::warn!("Storing funds escrowed event");
                                         store_eth_event(db_eth_intent, connection);
                                         continue;
-    
-                                        
-                                        
                                     }
                                 }
-                                
+
 
                                 // let funds_escrowed = fetch_event::<FundsEscrowed>(&topic, data.clone(), FUNDS_ESCROWED)?;
                                 // if let Some(funds_escrowed) = funds_escrowed{
@@ -466,7 +460,7 @@ pub mod ethereum_chain {
                                 //     continue;
                                 // }
 
-                                
+
 
                                 let update_intent = fetch_event::<UpdateIntent>(&topic, data.clone(), "69c400fdb055bc268056963cf3efc35481c65b0e50e39407d150445360cae82d", "0x69c400fdb055bc268056963cf3efc35481c65b0e50e39407d150445360cae82d")?;
                                 if let Some(update_intent) = update_intent{
@@ -522,9 +516,9 @@ pub mod ethereum_chain {
 async fn get_intent_info(client: Arc<Provider<Http>>, intent_id: U256) -> IntentInfo {
         let contract_address = ESCROW_SC_ETHEREUM.parse::<Address>().unwrap();
         let contract = Escrow::new(contract_address, client.clone());
-    
+
         let (token_in, amount_in, src_user, token_out, amount_out, dst_user, _winner_solver, timeout) = contract.get_intent_info(intent_id.into()).call().await.unwrap();
-    
+
         IntentInfo {
             token_in,
             amount_in,
