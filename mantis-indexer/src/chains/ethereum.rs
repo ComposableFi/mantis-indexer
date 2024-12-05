@@ -256,35 +256,35 @@ pub mod ethereum_chain {
             .await
             .map_err(|e| format!("Failed to subscribe to blocks: {}", e))?;
 
-        let mut filter = Filter::new().select(BlockNumber::Latest);
-        filter.topics = [
-            Some(ValueOrArray::Array(vec![
-                Some(
-                    hex!("bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287").into(),
-                ),
-                Some(
-                    hex!("fd13724b7777811248500abdeb67b68ca991ee30231bab21126eb5eba390a93c").into(),
-                ),
-                Some(
-                    hex!("7d56367b8da0168084b65de64e783686a3a2548a35e771284b5fce7a83e94a61").into(),
-                ),
-                Some(
-                    hex!("69c400fdb055bc268056963cf3efc35481c65b0e50e39407d150445360cae82d").into(),
-                ),
-                Some(
-                    hex!("e45c48c29bab7a3b7ce5a8ca85ecf183867777b1bcb5b7e6e61bb8ca9b20f91a").into(),
-                ),
-            ])),
-            None,
-            None,
-            None,
-        ];
-
         let provider = Provider::<Http>::try_from(env::var("ETHEREUM_RPC").expect("ETHEREUM_RPC must be set")).unwrap();
         let client = Arc::new(provider);
 
         while let Some(block) = stream.next().await {
-            if let Some(_number) = block.number {
+            if let Some(number) = block.number {
+                let mut filter = Filter::new().select(BlockNumber::Number(number.into()));
+                filter.topics = [
+                    Some(ValueOrArray::Array(vec![
+                        Some(
+                            hex!("bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287").into(),
+                        ),
+                        Some(
+                            hex!("fd13724b7777811248500abdeb67b68ca991ee30231bab21126eb5eba390a93c").into(),
+                        ),
+                        Some(
+                            hex!("7d56367b8da0168084b65de64e783686a3a2548a35e771284b5fce7a83e94a61").into(),
+                        ),
+                        Some(
+                            hex!("69c400fdb055bc268056963cf3efc35481c65b0e50e39407d150445360cae82d").into(),
+                        ),
+                        Some(
+                            hex!("e45c48c29bab7a3b7ce5a8ca85ecf183867777b1bcb5b7e6e61bb8ca9b20f91a").into(),
+                        ),
+                    ])),
+                    None,
+                    None,
+                    None,
+                ];
+
                 match provider_ws.get_logs(&filter).await {
                     Ok(logs) => {
                         for log in logs {
@@ -330,7 +330,7 @@ pub mod ethereum_chain {
 
                                         let intent_id = U256::from_dec_str(&event.intentId.to_string()).unwrap();
 
-                                        sleep(Duration::from_millis(500)).await;
+                                        // sleep(Duration::from_millis(500)).await;
 
                                         let intent = get_intent_info(client.clone(), intent_id).await;
                                         let token_in_price = crate::price_client::get_price(intent.token_in.to_string()).await.unwrap_or(None);
