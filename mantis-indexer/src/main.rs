@@ -372,12 +372,12 @@ async fn main2() {
     log::warn!(target:"mantis", "Starting the server");
     log::debug!(target:"mantis", "Starting the server");
 
-    let (tx, _rx) = broadcast::channel(50);
-    let tx = Arc::new(tx);
+    // let (tx, _rx) = broadcast::channel(50);
+    // let tx = Arc::new(tx);
 
-    let tx_clone = Arc::clone(&tx);
+    // let tx_clone = Arc::clone(&tx);
     let handle0 = tokio::spawn(async {
-        match ethereum_listening("solana", tx_clone).await {
+        match ethereum_listening().await {
             Ok(_) => println!("Ethereum listening finished"),
             Err(e) => panic!("Ethereum listening failed with error: {}", e),
         }
@@ -481,22 +481,26 @@ async fn main() -> std::io::Result<()> {
     println!("Address: {}", address);
     println!("Port: {}", port);
 
-    let (tx, _rx) = broadcast::channel(50);
-    let tx = Arc::new(tx);
+    // let (tx, _rx) = broadcast::channel(50);
+    // let tx = Arc::new(tx);
 
-    let tx_clone = Arc::clone(&tx);
+    // let tx_clone = Arc::clone(&tx);
     let handle0 = tokio::spawn(async {
-        match ethereum_listening("solana", tx_clone).await {
-            Ok(_) => println!("Ethereum listening finished"),
-            Err(e) => panic!("Ethereum listening failed with error: {}", e),
+        loop{
+            match ethereum_listening().await {
+                Ok(_) => println!("Ethereum listening finished"),
+                Err(e) => panic!("Ethereum listening failed with error: {}", e),
+            }
         }
     });
 
-    let tx_clone = Arc::clone(&tx);
+    // let tx_clone = Arc::clone(&tx);
     let handle1 = tokio::spawn(async {
-        match solana_listening(tx_clone).await {
-            Ok(_) => println!("Solana listening finished"),
-            Err(e) => panic!("Solana listening failed with error: {}", e),
+        loop{
+            match solana_listening().await {
+                Ok(_) => println!("Solana listening finished"),
+                Err(e) => panic!("Solana listening failed with error: {}", e),
+            }
         }
     });
 

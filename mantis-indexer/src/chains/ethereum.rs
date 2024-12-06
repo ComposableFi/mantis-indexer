@@ -237,8 +237,6 @@ pub mod ethereum_chain {
     use futures::stream::StreamExt;
 
     pub async fn ethereum_listening(
-        src_chain: &str,
-        tx: Arc<broadcast::Sender<Message>>,
     ) -> Result<(), String> {
         println!("Starting Ethereum listener");
         let connection = &mut crate::utils::establish_connection();

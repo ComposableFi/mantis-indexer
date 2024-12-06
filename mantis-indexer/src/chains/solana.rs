@@ -148,7 +148,7 @@ pub mod solana_chain {
         }
     }
 
-    pub async fn solana_listening(tx: Arc<broadcast::Sender<Message>>) -> Result<(), String> {
+    pub async fn solana_listening() -> Result<(), String> {
         //todo double check where to get the auctioneer address.
         let auctioneer = "5zCZ3jk8EZnJyG7fhDqD6tmqiYTLZjik5HUpGMnHrZfC";
         let auctioneer_state = Pubkey::find_program_address(&[b"auctioneer"], &bridge_escrow::ID).0;
