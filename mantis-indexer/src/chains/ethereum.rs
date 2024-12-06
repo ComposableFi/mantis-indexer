@@ -42,7 +42,7 @@ pub mod ethereum_chain {
 
     sol! {
         #[derive(Debug)]
-        event CrossChainMsgSolver(uint intentId, string winnerSolver, string token, address user, uint amount);
+        event CrossChainMsgSolver(string intentId, string winnerSolver, string token, address user, uint amount);
         #[derive(Debug)]
         event CrossChainMsgUser(uint intentId);
         #[derive(Debug)]
@@ -275,7 +275,7 @@ pub mod ethereum_chain {
                             hex!("69c400fdb055bc268056963cf3efc35481c65b0e50e39407d150445360cae82d").into(),
                         ),
                         Some(
-                            hex!("e45c48c29bab7a3b7ce5a8ca85ecf183867777b1bcb5b7e6e61bb8ca9b20f91a").into(),
+                            hex!("b79edb1ec94e22231f70dbcaea4d2a07653a451ed3acd092a3a52f728466538e").into(),
                         ),
                     ])),
                     None,
@@ -438,22 +438,25 @@ pub mod ethereum_chain {
                                 //     continue;
                                 // }
 
-                                // let cross_chain_msg_solver = fetch_event::<CrossChainMsgSolver>(&topic, data.clone(), CROSS_CHAIN_MSG_SOLVER)?;
-                                // if let Some(cross_chain_msg_solver) = cross_chain_msg_solver{
-                                //     //store into db
-                                //     let amount = U256::from_dec_str(&cross_chain_msg_solver.amount.to_string()).unwrap();
-                                //     let amount = amount.as_u64();
-                                //     //to u64
-                                //     store_eth_event_cross_chain_msg_solver(
-                                //         cross_chain_msg_solver.intentId.to_string(),
-                                //         cross_chain_msg_solver.winnerSolver,
-                                //         cross_chain_msg_solver.token,
-                                //         cross_chain_msg_solver.user.to_string(),
-                                //         amount as i64,
-                                //         connection
-                                //     );
-                                //     continue;
-                                // }
+                                let cross_chain_msg_solver = fetch_event::<CrossChainMsgSolver>(&topic, data.clone(), "b79edb1ec94e22231f70dbcaea4d2a07653a451ed3acd092a3a52f728466538e", "0xb79edb1ec94e22231f70dbcaea4d2a07653a451ed3acd092a3a52f728466538e")?;
+                                if let Some(cross_chain_msg_solver) = cross_chain_msg_solver{
+                                    let intent_id = cross_chain_msg_solver.intentId;
+                                    log::warn!("Storing cross chain msg solver event : {:?}", intent_id);
+                                    //store into db
+                                    let amount = U256::from_dec_str(&cross_chain_msg_solver.amount.to_string()).unwrap();
+                                    let amount = amount.as_u64();
+                                    //to u64
+                                    store_eth_event_cross_chain_msg_solver(
+                                        intent_id.clone(),
+                                        cross_chain_msg_solver.winnerSolver,
+                                        cross_chain_msg_solver.token,
+                                        cross_chain_msg_solver.user.to_string(),
+                                        amount as i64,
+                                        connection
+                                    );
+                                    log::warn!("Stored cross chain msg solver event : {:?}", intent_id);
+                                    continue;
+                                }
 
                                 // let cross_chain_msg_user = fetch_event::<CrossChainMsgUser>(&topic, data.clone(), CROSS_CHAIN_MSG_USER)?;
                                 // if let Some(cross_chain_msg_user) = cross_chain_msg_user{
