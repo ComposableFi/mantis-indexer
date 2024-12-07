@@ -8,7 +8,8 @@ use models::SolanaEthIntents;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use utoipa_swagger_ui::SwaggerUi;
-use std::{env, panic, result};
+use std::time::Duration;
+use std::{env, panic, result, thread};
 use std::sync::Arc;
 use tokio::net::TcpListener;
 use tokio::sync::broadcast;
@@ -485,24 +486,68 @@ async fn main() -> std::io::Result<()> {
     // let tx = Arc::new(tx);
 
     // let tx_clone = Arc::clone(&tx);
-    let handle0 = tokio::spawn(async {
-        loop{
-            match ethereum_listening().await {
-                Ok(_) => println!("Ethereum listening finished"),
-                Err(e) => panic!("Ethereum listening failed with error: {}", e),
+
+    // Ethereum listening thread
+    tokio::spawn(async {
+        loop {
+            let handle0 = tokio::spawn(async {
+                match ethereum_listening().await {
+                    Ok(_) => println!("Ethereum listening finished"),
+                    Err(e) => println!("Ethereum listening failed with error: {}", e),
+                };
+            });
+            match handle0.await {
+                Ok(_) => println!("Ethereum task completed successfully."),
+                Err(join_err) => {
+                    if join_err.is_panic() {
+                        println!("Ethereum task panicked! Restarting...");
+                    } else {
+                        println!("Ethereum task failed unexpectedly: {:?}", join_err);
+                    }
+                }
             }
+            tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+        }
+    });
+
+
+
+    // let handle0 = tokio::spawn(async {
+    //     match ethereum_listening().await {
+    //         Ok(_) => println!("Ethereum listening finished"),
+    //         Err(e) => println!("Ethereum listening failed with error: {}", e),
+    //     };
+    // });
+
+    tokio::spawn(async {
+        loop {
+            let handle0 = tokio::spawn(async {
+                match solana_listening().await {
+                    Ok(_) => println!("Solana listening finished"),
+                    Err(e) => println!("Solana listening failed with error: {}", e),
+                };
+            });
+            match handle0.await {
+                Ok(_) => println!("Solana task completed successfully."),
+                Err(join_err) => {
+                    if join_err.is_panic() {
+                        println!("Solana task panicked! Restarting...");
+                    } else {
+                        println!("Solana task failed unexpectedly: {:?}", join_err);
+                    }
+                }
+            }
+            tokio::time::sleep(std::time::Duration::from_secs(1)).await;
         }
     });
 
     // let tx_clone = Arc::clone(&tx);
-    let handle1 = tokio::spawn(async {
-        loop{
-            match solana_listening().await {
-                Ok(_) => println!("Solana listening finished"),
-                Err(e) => panic!("Solana listening failed with error: {}", e),
-            }
-        }
-    });
+    // let handle1 = tokio::spawn(async {
+    //     match solana_listening().await {
+    //         Ok(_) => println!("Solana listening finished"),
+    //         Err(e) => println!("Solana listening failed with error: {}", e),
+    //     };
+    // });
 
     #[derive(OpenApi)]
     #[openapi(
