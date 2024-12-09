@@ -279,6 +279,14 @@ pub struct Stats{
     pub top_solvers: HashMap<String, f64>,
 }
 
+use lazy_static::lazy_static;
+use tokio::sync::Mutex;
+
+// Assuming `crate::price_client::PriceResult` is already defined in your crate
+lazy_static! {
+    static ref TOKEN_PRICE: Mutex<HashMap<String, Option<crate::price_client::PriceResult>>> = Mutex::new(HashMap::new());
+}
+
 pub async fn stats(
     period_params: PeriodEnum,
     chain_search_params: ChainSearchEnum,
@@ -299,7 +307,9 @@ pub async fn stats(
     let mut top_assets = HashMap::new();
     let mut top_solvers = HashMap::new();
 
-    let mut token_price = HashMap::new();
+    // let mut token_price: HashMap<String, Option<crate::price_client::PriceResult>> = HashMap::new();
+
+    let mut token_price = TOKEN_PRICE.lock().await;
     //let unique token in and token out
     for i in intents.iter(){
         if token_price.get(&i.token_in).is_none(){
