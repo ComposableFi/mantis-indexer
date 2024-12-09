@@ -304,10 +304,12 @@ pub async fn stats(
     for i in intents.iter(){
         if token_price.get(&i.token_in).is_none(){
             let price = crate::price_client::get_price(i.token_in.clone()).await.unwrap_or(None);
+            println!("Price for token_in: {:?}", price);
             token_price.insert(i.token_in.clone(), price);
         }
         if token_price.get(&i.token_out).is_none(){
             let price = crate::price_client::get_price(i.token_out.clone()).await.unwrap_or(None);
+            println!("Price for token_in: {:?}", price);
             token_price.insert(i.token_out.clone(), price);
         }
     }
@@ -351,7 +353,7 @@ pub async fn stats(
         let top_out = top_assets.entry(i.token_out.clone()).or_insert(0.0);
         *top_out += volume_out;
 
-        if i.single_domain{
+        if !i.single_domain{
             cross_chain_volume += volume_in + volume_out;
         }
         

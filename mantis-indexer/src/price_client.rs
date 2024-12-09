@@ -4,6 +4,7 @@ use serde::{Serialize, Deserialize};
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct PriceResult {
+    pub symbol: String,
     pub price: f64,
     pub decimals: u64,
 }
@@ -37,6 +38,7 @@ pub async fn get_price(smart_contract: String) -> Result<Option<PriceResult>, re
         .text().await?;
 
 	log::debug!("Response from coinmarketcap: {:?}", resp);
+	// log::warn!("Response from coinmarketcap: {:?}", resp);
 
     let parsed: Result<SimplehashPriceResp, _> = serde_json::from_str(&resp);
 
@@ -55,13 +57,24 @@ pub async fn get_price(smart_contract: String) -> Result<Option<PriceResult>, re
 
     // If there are valid values, calculate the average
     if !high_precision_values.is_empty() {
-        let total: f64 = high_precision_values.iter().sum();
-        let avg = total / high_precision_values.len() as f64;
+        // let total: f64 = high_precision_values.iter().sum();
+        // let avg = total / high_precision_values.len() as f64;
+        let mut avg = get_avg(high_precision_values.clone(), 2.0);
+        if avg.is_none() {
+            avg = Some(high_precision_values[0]);
+        }
+
+        if avg.is_none() {
+            log::warn!("Failed to calculate average for address {}", smart_contract);
+            return Ok(None);
+        }
+        
 
         // return Ok(Some((avg, parsed.decimals)));
         return Ok(Some(PriceResult {
-            price: avg,
+            price: avg.expect("Should never be None"),
             decimals: parsed.decimals,
+            symbol: parsed.symbol,
         }));
 
         // Print the average value
@@ -71,6 +84,28 @@ pub async fn get_price(smart_contract: String) -> Result<Option<PriceResult>, re
 
 
     return Ok(None)
+}
+
+fn get_avg(prices: Vec<f64>, threshold: f64) -> Option::<f64> {
+    let mean: f64 = prices.iter().sum::<f64>() / prices.len() as f64;
+
+    let variance: f64 = prices
+        .iter()
+        .map(|&price| (price - mean).powi(2))
+        .sum::<f64>()
+        / prices.len() as f64;
+
+    let std_dev = variance.sqrt();
+
+    let new_v: Vec::<f64> = prices
+        .into_iter()
+        .filter(|&price| (price - mean).abs() <= threshold * std_dev)
+        .collect();
+    if new_v.is_empty() {
+        return None;
+    }
+    let avg = new_v.iter().sum::<f64>() / new_v.len() as f64;
+    Some(avg)
 }
 
 /*
@@ -97,4 +132,5 @@ pub struct Prices{
 pub struct SimplehashPriceResp{
     pub decimals: u64,
     pub prices: Vec<Prices>,
+    pub symbol: String,
 }
