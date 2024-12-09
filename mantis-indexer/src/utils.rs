@@ -323,7 +323,12 @@ pub async fn stats(
         }
         let mut token_in_price = token_in_price.clone().unwrap();
         if let Some(token_in_price_db) = i.price_token_in{
-            token_in_price.price = token_in_price_db;
+            if i.token_in == "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN" && i.creation_timestamp_in_sec < 1733744836{
+                //use that just fetched from service.
+            }
+            else{
+                token_in_price.price = token_in_price_db;
+            }
         }
 
         //token out
@@ -333,7 +338,13 @@ pub async fn stats(
         }
         let mut token_out_price = token_out_price.clone().unwrap();
         if let Some(token_out_price_db) = i.price_token_out{
-            token_out_price.price = token_out_price_db;
+            if i.token_out == "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN" && i.creation_timestamp_in_sec < 1733744836{
+                //use that just fetched from service.
+            }
+            else{
+                token_out_price.price = token_out_price_db;
+            }
+            
         }
        
         // decimals 10 means 10^10
