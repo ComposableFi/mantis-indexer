@@ -220,6 +220,7 @@ pub fn get_eth_solana_intents(
 
 pub fn get_intents_for_dashboard(
     // search_params: String,
+    timestamp: i64,
     period_params: PeriodEnum,
     chain_search_params: ChainSearchEnum,
     solved_only: bool,
@@ -234,12 +235,11 @@ pub fn get_intents_for_dashboard(
     query = query.filter(intent_id.ne(""));
 
     if period_params != PeriodEnum::All {
-        let current_time = chrono::Utc::now().timestamp();
         let start_time = match period_params {
-            PeriodEnum::OneDay => current_time - 24 * 60 * 60,
-            PeriodEnum::OneWeek => current_time - 7 * 24 * 60 * 60,
-            PeriodEnum::OneMonth => current_time - 30 * 24 * 60 * 60,
-            _ => current_time,
+            PeriodEnum::OneDay => timestamp - 24 * 60 * 60,
+            PeriodEnum::OneWeek => timestamp - 7 * 24 * 60 * 60,
+            PeriodEnum::OneMonth => timestamp - 30 * 24 * 60 * 60,
+            _ => timestamp,
         };
         query = query.filter(creation_timestamp_in_sec.ge(start_time));
     }
@@ -293,7 +293,7 @@ pub async fn stats(
     solved_only: bool,
     connection: &mut PgConnection,
 )-> Stats{
-    let intents = get_intents_for_dashboard(period_params, chain_search_params, solved_only, connection);
+    let intents = get_intents_for_dashboard(chrono::Utc::now().timestamp(), period_params, chain_search_params, solved_only, connection);
     let trades = intents.len();
 
     let unique_count = intents.iter()
@@ -403,6 +403,51 @@ pub async fn stats(
     }
     
 
+}
+
+
+#[derive(Serialize, Deserialize, Debug, utoipa::ToSchema)]
+pub struct Volume {
+    assets: HashMap<String, i64>,
+}
+
+pub async fn volume(
+    timestamp: Option<i64>,
+    period_params: PeriodEnum,
+    chain_search_params: ChainSearchEnum,
+    solved_only: bool,
+    connection: &mut PgConnection,
+) -> Volume {
+    fn get_fullname(s: String) -> (String, ChainSearchEnum) {
+        if s.starts_with("0x") && s.len() == 42 {
+            (format!("ethereum:{}", s), ChainSearchEnum::Ethereum)
+        } else {
+            (format!("solana:{}", s), ChainSearchEnum::Solana)
+        }
+    }
+
+    let intents = get_intents_for_dashboard(timestamp.unwrap_or(chrono::Utc::now().timestamp()), period_params, ChainSearchEnum::All, solved_only, connection);
+
+    let mut assets = HashMap::<String, i64>::new();
+
+    for intent in intents {
+        let (tin, cin) = get_fullname(intent.token_in);
+        let (tout, cout)  = get_fullname(intent.token_out);
+
+        if cin == chain_search_params {
+            let ain = intent.amount_in;
+
+            assets.entry(tin).and_modify(|val| *val += ain).or_insert(ain);
+        }
+
+        if cout == chain_search_params {
+            let aout = intent.amount_out;
+
+            assets.entry(tout).and_modify(|val| *val += aout).or_insert(aout);
+        }
+    }
+
+    Volume { assets  }
 }
 
 pub fn get_intent_by_intent_id_or_tx_hash(
