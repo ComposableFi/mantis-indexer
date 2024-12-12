@@ -76,6 +76,14 @@ pub struct GetStatsQuery {
     pub solved_only: Option<bool>,  // Optional chain filter
 }
 
+#[derive(Deserialize, Serialize)]
+pub struct GetVolumeQuery {
+    pub timestamp: Option<i64>,
+    pub period: Option<u8>,      // Optional period filter
+    pub chain: Option<u8>,  // Optional chain filter
+    pub solved_only: Option<bool>,  // Optional chain filter
+}
+
 pub const MANTIS_INDEXER_ADMIN2024: &str = "MantisIndexerAdmin2024";
 
 #[utoipa::path(
@@ -359,6 +367,39 @@ pub async fn get_stats(query: web::Query<GetStatsQuery>) -> impl Responder {
     HttpResponse::Ok().body(serde_json::to_string(&result).unwrap())
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/domain/getvolume",
+    params(
+        ("timestamp" = u64, Query, description = "Rightmost timestamp to consired and filter"),
+        ("period" = u8, Query, description = "Period filter, 0 = All, 1 = Today, 2 = Last 7 days, 3 = Last 30 days"),
+        ("chain" = u8, Query, description = "Chain filter, 0 = All, 1 = Ethereum, 2 = Solana"),
+        ("solved_only" = bool, Query, description = "Only return solved intents, default false")
+    ),
+    responses(
+        (status = 200, description = "Successfully retrieved the stats", body = String),
+        (status = 400, description = "Invalid request parameters")
+    )
+)]
+pub async fn get_volume(query: web::Query<GetVolumeQuery>) -> impl Responder {
+    let connection = &mut crate::utils::establish_connection();
+    let query_params = query.into_inner();
+    let timestamp = query_params.timestamp;
+    let period = query_params.period.unwrap_or(0); // Default period if not provided
+    let chain = query_params.chain.unwrap_or(0); // Default chain if not provided
+    let solved_only = query_params.solved_only.unwrap_or(false); // Default chain if not provided
+
+    let result = utils::volume(
+        timestamp,
+        period.into(),
+        chain.into(),
+        solved_only,
+        connection,
+    )
+    .await;
+    HttpResponse::Ok().body(serde_json::to_string(&result).unwrap())
+}
+
 
 
 
@@ -584,6 +625,7 @@ async fn main() -> std::io::Result<()> {
             )
             .service(web::resource("/api/domain/getintents").route(web::get().to(get_intents)))
             .service(web::resource("/api/domain/getstats").route(web::get().to(get_stats)))
+            .service(web::resource("/api/domain/getvolume").route(web::get().to(get_volume)))
             .service(web::resource("/api/domain/getcmc").route(web::get().to(get_cmc_symbols)))
             .service(web::resource("/api/domain/getintent/{search}").route(web::get().to(get_intent)))
             .service(web::resource("/api/domain/storecmc").route(web::post().to(store_cmc_symbol)))
