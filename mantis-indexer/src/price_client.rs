@@ -59,7 +59,7 @@ pub async fn get_price(smart_contract: String) -> Result<Option<PriceResult>, re
     if !high_precision_values.is_empty() {
         // let total: f64 = high_precision_values.iter().sum();
         // let avg = total / high_precision_values.len() as f64;
-        let mut avg = get_avg(high_precision_values.clone(), 2.0);
+        let mut avg = get_avg(high_precision_values.clone(), 1.5);
         if avg.is_none() {
             avg = Some(high_precision_values[0]);
         }
