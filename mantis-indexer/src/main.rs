@@ -467,7 +467,7 @@ async fn main() -> std::io::Result<()> {
     // log::warn!("Price: {:?}", x);
 
     let x = price_client::get_price("8AS9yeGsAwvTs9gCDKMmB2MgX8NiSvv4uppH61yqpump".to_string()).await.unwrap();
-    log::warn!("Price: {:?}", x);
+    log::warn!("horny price: {:?}", x);
 
     
 
