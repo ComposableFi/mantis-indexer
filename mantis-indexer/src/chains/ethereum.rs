@@ -540,7 +540,6 @@ async fn get_intent_info(client: Arc<Provider<Http>>, intent_id: U256) -> Intent
         let contract_address = ESCROW_SC_ETHEREUM.parse::<Address>().unwrap();
         let contract = Escrow::new(contract_address, client.clone());
 
-        // let xxx = contract.get_intent_info(intent_id.into());
         let block_number = BlockNumber::Number(block.into());
         let (token_in, amount_in, src_user, token_out, amount_out, dst_user, _winner_solver, timeout) = contract.get_intent_info(intent_id.into()).block(block_number).call().await.unwrap();
 
