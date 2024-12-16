@@ -328,9 +328,8 @@ pub mod ethereum_chain {
 
                                         let intent_id = U256::from_dec_str(&event.intentId.to_string()).unwrap();
 
-                                        // sleep(Duration::from_millis(500)).await;
-
-                                        let intent = get_intent_info(client.clone(), intent_id).await;
+                                        let block_number_plain: u64 = number.as_u64();
+                                        let intent = get_intent_info_by_block_number(client.clone(), intent_id, block_number_plain).await;
                                         let token_in_price = crate::price_client::get_price(intent.token_in.to_string()).await.unwrap_or(None);
                                         let token_in_price = match token_in_price{
                                             Some(token_in_price) => {
@@ -536,4 +535,40 @@ async fn get_intent_info(client: Arc<Provider<Http>>, intent_id: U256) -> Intent
             timeout,
         }
     }
+
+    async fn get_intent_info_by_block_number(client: Arc<Provider<Http>>, intent_id: U256, block: u64) -> IntentInfo {
+        let contract_address = ESCROW_SC_ETHEREUM.parse::<Address>().unwrap();
+        let contract = Escrow::new(contract_address, client.clone());
+
+        // let xxx = contract.get_intent_info(intent_id.into());
+        let block_number = BlockNumber::Number(block.into());
+        let (token_in, amount_in, src_user, token_out, amount_out, dst_user, _winner_solver, timeout) = contract.get_intent_info(intent_id.into()).block(block_number).call().await.unwrap();
+
+        if  amount_in.as_u64() == 0{
+            let block_number = BlockNumber::Number((block + 1).into());
+            let (token_in, amount_in, src_user, token_out, amount_out, dst_user, _winner_solver, timeout) = contract.get_intent_info(intent_id.into()).block(block_number).call().await.unwrap();
+            return IntentInfo {
+                token_in,
+                amount_in,
+                src_user,
+                token_out,
+                amount_out,
+                dst_user,
+                timeout,
+            };
+        }
+
+
+        IntentInfo {
+            token_in,
+            amount_in,
+            src_user,
+            token_out,
+            amount_out,
+            dst_user,
+            timeout,
+        }
+    }
 }
+
+
