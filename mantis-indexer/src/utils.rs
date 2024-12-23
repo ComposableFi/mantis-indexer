@@ -418,32 +418,37 @@ pub async fn volume(
     solved_only: bool,
     connection: &mut PgConnection,
 ) -> Volume {
-    fn get_fullname(s: String) -> (String, ChainSearchEnum) {
+    fn get_fullname(s: &String) -> Option<(String, ChainSearchEnum)> {
         if s.starts_with("0x") && s.len() == 42 {
-            (format!("ethereum:{}", s), ChainSearchEnum::Ethereum)
+            Some((format!("ethereum:{}", s), ChainSearchEnum::Ethereum))
+        } else if s.len() == 44 {
+            Some((format!("solana:{}", s), ChainSearchEnum::Solana))
         } else {
-            (format!("solana:{}", s), ChainSearchEnum::Solana)
+            None
         }
     }
 
-    let intents = get_intents_for_dashboard(timestamp.unwrap_or(chrono::Utc::now().timestamp()), period_params, ChainSearchEnum::All, solved_only, connection);
+    let timestamp = timestamp.unwrap_or(chrono::Utc::now().timestamp());
+
+    let intents = get_intents_for_dashboard(timestamp, period_params, ChainSearchEnum::All, solved_only, connection);
 
     let mut assets = HashMap::<String, i64>::new();
 
-    for intent in intents {
-        let (tin, cin) = get_fullname(intent.token_in);
-        let (tout, cout)  = get_fullname(intent.token_out);
+    for intent in intents.iter().filter(|i| i.creation_timestamp_in_sec <= timestamp) {
+        if let Some((tin, cin)) = get_fullname(&intent.token_in) {
+            if cin == chain_search_params {
+                let ain = intent.amount_in;
 
-        if cin == chain_search_params {
-            let ain = intent.amount_in;
-
-            assets.entry(tin).and_modify(|val| *val += ain).or_insert(ain);
+                assets.entry(tin).and_modify(|val| *val += ain).or_insert(ain);
+            }
         }
 
-        if cout == chain_search_params {
-            let aout = intent.amount_out;
+        if let Some((tout, cout)) = get_fullname(&intent.token_out) {
+            if cout == chain_search_params {
+                let aout = intent.amount_out;
 
-            assets.entry(tout).and_modify(|val| *val += aout).or_insert(aout);
+                assets.entry(tout).and_modify(|val| *val += aout).or_insert(aout);
+            }
         }
     }
 
