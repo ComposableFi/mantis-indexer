@@ -421,7 +421,7 @@ pub async fn volume(
     fn get_fullname(s: &String) -> Option<(String, ChainSearchEnum)> {
         if s.starts_with("0x") && s.len() == 42 {
             Some((format!("ethereum:{}", s), ChainSearchEnum::Ethereum))
-        } else if s.len() == 44 {
+        } else if s.len() > 42 {
             Some((format!("solana:{}", s), ChainSearchEnum::Solana))
         } else {
             None
