@@ -2,10 +2,12 @@ use diesel::{pg::PgConnection, Connection};
 use std::collections::{HashMap, HashSet};
 // use dotenvy::dotenv;
 use std::env;
-
 use diesel::prelude::*;
-use bridge_escrow::events::Event;
-
+use bridge_escrow::events::Event as ContractEvent;
+use chrono::Duration;
+use diesel::dsl::sql;
+use diesel::pg::Pg;
+use diesel::sql_types::{Bool, Integer};
 use crate::models::{SelectSolanaEthIntents, SolanaEthIntents};
 use crate::schema::solana_ethereum_intents::dsl::*;
 use serde::{Deserialize, Serialize};
@@ -14,7 +16,7 @@ use serde::{Deserialize, Serialize};
 pub fn establish_connection() -> PgConnection {
     // dotenv().ok();
 
-    let database_url = env::var("MANTIS_EXPLORER").expect("DATABASE_URL must be set");
+    let database_url = env::var("MANTIS_EXPLORER").expect("MANTIS_EXPLORER must be set");
     PgConnection::establish(&database_url)
         .unwrap_or_else(|_| panic!("Error connecting to {}", database_url))
 }
@@ -25,7 +27,25 @@ pub enum PeriodEnum {
     All,
     OneDay,
     OneWeek,
-    OneMonth
+    OneMonth,
+}
+
+#[derive(Debug, Clone)]
+pub struct OnCancelIntentEvent {
+    pub intent_id: String,
+    pub tx_time: u64,
+
+}
+
+#[derive(Debug, Clone)]
+pub enum ParsedEvent {
+    OnCancelIntent(OnCancelIntentEvent),
+}
+
+#[derive(Debug, Clone)]
+pub enum Event {
+    Contract(ContractEvent),
+    Parsed(ParsedEvent),
 }
 
 // Implementing conversion from `u8` to `PeriodEnum`
@@ -154,19 +174,19 @@ pub fn get_cmc_symbol_by_smart_contract_address(
 pub fn get_eth_solana_intents(
     search_params: String,
     period_params: PeriodEnum,
+    timeout_period: Option<std::time::Duration>,
     chain_search_params: ChainSearchEnum,
     limit_params: u32,
     page_params: u32,
+    is_solved_param: Option<bool>,
+    is_cancelled_param: Option<bool>,
+    is_timedout_param: Option<bool>,
     connection: &mut PgConnection,
 ) -> Vec<SelectSolanaEthIntents> {
-    
+
     use crate::schema::solana_ethereum_intents::dsl::solana_ethereum_intents;
 
-    let mut page_params = page_params;
-    if page_params == 0 {
-        page_params = 1;
-    }
-
+    let page_params = page_params.max(1);
     let offset_params = (page_params - 1) * limit_params;
 
     // Start building the query
@@ -205,10 +225,42 @@ pub fn get_eth_solana_intents(
         _ => {}
     }
 
-    
-    
+    // Add is_solved filter if provided
+    if let Some(solved) = is_solved_param {
+        query = query.filter(is_solved.eq(solved));
+    }
 
-        // Query the database
+    // Add is_cancelled filter if provided
+    if let Some(cancelled) = is_cancelled_param {
+        query = query.filter(is_cancelled.eq(cancelled));
+    }
+
+    // Add timeout-related filters if is_timedout is provided
+    if let Some(is_timed_out) = is_timedout_param {
+        // use diesel::sql_types::ops::Sub;
+        use diesel::expression::SqlLiteral;
+        let current_timestamp = chrono::Utc::now().timestamp();
+        if is_timed_out {
+            // If checking for timed out intents
+            use diesel::expression::BoxableExpression;
+
+            let mut query_filter: Box<dyn BoxableExpression<solana_ethereum_intents, _, SqlType = Bool>> =
+                Box::new(timeout_timestamp_in_sec.le(current_timestamp));
+
+            if let Some(timeout_period) = timeout_period {
+                query_filter = Box::new(query_filter.and(
+                    sql::<Bool>(&format!("{current_timestamp} - timeout_timestamp_in_sec <= "))
+                        .bind::<Integer, _>(timeout_period.as_secs() as i32)
+                ));
+            }
+            query = query.filter(query_filter);
+        } else {
+            // If checking for non-timed out intents
+            query = query.filter(timeout_timestamp_in_sec.gt(current_timestamp));
+        }
+    }
+
+    // Query the database
     let result = query
         .order(creation_timestamp_in_sec.desc())
         .offset(offset_params.into())             // Skip `n` rows
@@ -280,6 +332,7 @@ pub struct Stats{
 }
 
 use lazy_static::lazy_static;
+use log::info;
 use tokio::sync::Mutex;
 
 // Assuming `crate::price_client::PriceResult` is already defined in your crate
@@ -314,12 +367,12 @@ pub async fn stats(
     for i in intents.iter(){
         if token_price.get(&i.token_in).is_none(){
             let price = crate::price_client::get_price(i.token_in.clone()).await.unwrap_or(None);
-            println!("Price for token_in: {:?}", price);
+            info!("Price for token_in: {:?}", price);
             token_price.insert(i.token_in.clone(), price);
         }
         if token_price.get(&i.token_out).is_none(){
             let price = crate::price_client::get_price(i.token_out.clone()).await.unwrap_or(None);
-            println!("Price for token_in: {:?}", price);
+            info!("Price for token_in: {:?}", price);
             token_price.insert(i.token_out.clone(), price);
         }
     }
@@ -360,9 +413,9 @@ pub async fn stats(
             else{
                 token_out_price.price = token_out_price_db;
             }
-            
+
         }
-       
+
         // decimals 10 means 10^10
         let am_in = i.amount_in as f64 / 10_f64.powi(token_in_price.decimals as i32);
         let volume_in = am_in as f64 * token_in_price.price;
@@ -383,12 +436,12 @@ pub async fn stats(
         if !i.single_domain{
             cross_chain_volume += volume_in + volume_out;
         }
-        
+
         if !i.winner_solver.is_empty(){
             let top_solver = top_solvers.entry(i.winner_solver.clone()).or_insert(0.0);
             *top_solver += volume_in + volume_out;
         }
-        
+
     }
 
     Stats{
@@ -401,7 +454,7 @@ pub async fn stats(
         top_assets,
         top_solvers,
     }
-    
+
 
 }
 
@@ -478,7 +531,7 @@ pub fn store_eth_event(
         .values(&event)
         .execute(connection);
     if result.is_err(){
-        println!("Error storing solana_ethereum_intents: {:?}", result);
+        info!("Error storing solana_ethereum_intents: {:?}", result);
         log::error!("Error storing solana_ethereum_intents: {:?}", result);
     }
 }
@@ -496,7 +549,7 @@ pub fn store_eth_event_cross_chain_msg_solver(
     let current_time = chrono::Utc::now().timestamp();
     let _ = diesel::update(solana_ethereum_intents.filter(intent_id.eq(intent_id_params)))
         .set((
-            winner_solver.eq(winner_solver_params.clone()), 
+            winner_solver.eq(winner_solver_params.clone()),
             is_solved.eq(true),
             single_domain.eq(false),
             solved_timestamp_in_sec.eq(current_time),
@@ -504,7 +557,7 @@ pub fn store_eth_event_cross_chain_msg_solver(
             solver_transfer_data_token.eq(token_params),
             solver_transfer_data_user.eq(user_params),
             solver_transfer_data_amount.eq(amount_params),
-            
+
         ))
         .execute(connection);
 }
@@ -548,7 +601,7 @@ pub fn update_eth_event(
             amount_in.eq(amount_in_params),
             token_out.eq(token_out_params),
             amount_out.eq(amount_out_params),
-            winner_solver.eq(winner_solver_params), 
+            winner_solver.eq(winner_solver_params),
             is_solved.eq(true),
             solved_timestamp_in_sec.eq(chrono::Utc::now().timestamp()),
         ))
@@ -566,7 +619,7 @@ pub fn update_eth_event_send_funds_to_user_event(
     let current_time = chrono::Utc::now().timestamp();
     let _ = diesel::update(solana_ethereum_intents.filter(intent_id.eq(intent_id_params)))
         .set((
-            winner_solver.eq(winner_solver_params), 
+            winner_solver.eq(winner_solver_params),
             is_solved.eq(true),
             single_domain.eq(true),
             solved_timestamp_in_sec.eq(current_time),
@@ -585,7 +638,7 @@ pub fn update_eth_event_send_funds_to_user_event_cross_chain(
     let current_time = chrono::Utc::now().timestamp();
     let _ = diesel::update(solana_ethereum_intents.filter(intent_id.eq(intent_id_params)))
         .set((
-            // winner_solver.eq(winner_solver_params), 
+            // winner_solver.eq(winner_solver_params),
             is_solved.eq(true),
             single_domain.eq(true),
             solved_timestamp_in_sec.eq(current_time),
@@ -596,46 +649,46 @@ pub fn update_eth_event_send_funds_to_user_event_cross_chain(
 pub async fn store_solana_events(
     events: Vec<Event>,
     connection: &mut PgConnection,
-    transaction_hash_params: String,
+    transaction_hash_params: &str,
 ) {
     for i in events{
-        print!("{:?}", i);
-        match i{
-            Event::OnTimeout(e) => {
+        info!("{:?}", i);
+        match i {
+            Event::Contract(ContractEvent::OnTimeout(e)) => {
                 let timeout_event = crate::models::OnTimeoutSolanaEvents {
                     intent_id: e.intent_id.clone(),
                     token_mint: e.token_mint,
                     amount: e.amount as i64,
-                    transaction_hash: transaction_hash_params.clone(),
+                    transaction_hash: transaction_hash_params.to_string(),
                 };
                 use crate::schema::on_timeout_solana_events::dsl::on_timeout_solana_events;
                 let result = diesel::insert_into(on_timeout_solana_events)
                     .values(&timeout_event)
                     .execute(connection);
-                println!("OnTimeout intent_id: {:?}", e.intent_id);
+                info!("OnTimeout intent_id: {:?}", e.intent_id);
                 log::warn!("OnTimeout: {:?}", result);
-                println!("OnTimeout: {:?}", result);
+                info!("OnTimeout: {:?}", result);
                 if result.is_err(){
-                    println!("OnTimeout: {:?}", result);
+                    info!("OnTimeout: {:?}", result);
                     log::error!("OnTimeout: {:?}", result);
                 }
             }
-            Event::UpdateAuctionData(e) => {
+            Event::Contract(ContractEvent::UpdateAuctionData(e)) => {
                 let e2 = e.clone();
                 let update_auction_data = crate::models::UpdateAuctionDataSolanaEvents {
                     intent_id: e.intent_id,
                     amount_out: e.amount_out,
                     winner_solver: e.winner_solver,
-                    transaction_hash: transaction_hash_params.clone(),
+                    transaction_hash: transaction_hash_params.to_string(),
                 };
                 use crate::schema::update_auction_data_solana_events::dsl::update_auction_data_solana_events;
                 let result = diesel::insert_into(update_auction_data_solana_events)
                     .values(&update_auction_data)
                     .execute(connection);
                 log::warn!("UpdateAuctionData: {:?}", result);
-                println!("UpdateAuctionData: {:?}", result);
+                info!("UpdateAuctionData: {:?}", result);
                 if result.is_err(){
-                    println!("UpdateAuctionData: {:?}", result);
+                    info!("UpdateAuctionData: {:?}", result);
                     log::error!("UpdateAuctionData: {:?}", result);
                 }
                 let e = e2;
@@ -649,13 +702,13 @@ pub async fn store_solana_events(
                     ))
                     .execute(connection);
                 log::warn!("UpdateAuctionData: {:?}", result);
-                println!("UpdateAuctionData: {:?}", result);
+                info!("UpdateAuctionData: {:?}", result);
                 if result.is_err(){
-                    println!("UpdateAuctionData: {:?}", result);
+                    info!("UpdateAuctionData: {:?}", result);
                     log::error!("UpdateAuctionData: {:?}", result);
                 }
             }
-            Event::SendFundsToUser(e) => {
+            Event::Contract(ContractEvent::SendFundsToUser(e)) => {
                 let e2 = e.clone();
                 let send_funds_to_user_solana_data = crate::models::SendFundsToUserSolanaEvents {
                     intent_id: e.intent.intent_id,
@@ -669,7 +722,7 @@ pub async fn store_solana_events(
                     creation_timestamp_in_sec: e.intent.creation_timestamp_in_sec as i64,
                     timeout_timestamp_in_sec: e.intent.timeout_timestamp_in_sec as i64,
                     single_domain: e.intent.single_domain,
-                    transaction_hash: transaction_hash_params.clone(),
+                    transaction_hash: transaction_hash_params.to_string(),
                 };
                 use crate::schema::send_funds_to_user_solana_events::dsl::send_funds_to_user_solana_events;
                 let result = diesel::insert_into(send_funds_to_user_solana_events)
@@ -677,9 +730,9 @@ pub async fn store_solana_events(
                     .execute(connection);
 
                 log::warn!("SendFundsToUser: {:?}", result);
-                println!("SendFundsToUser: {:?}", result);
+                info!("SendFundsToUser: {:?}", result);
                 if result.is_err(){
-                    println!("SendFundsToUser: {:?}", result);
+                    info!("SendFundsToUser: {:?}", result);
                     log::error!("SendFundsToUser: {:?}", result);
                 }
 
@@ -717,7 +770,7 @@ pub async fn store_solana_events(
                     creation_timestamp_in_sec: e.intent.creation_timestamp_in_sec as i64,
                     timeout_timestamp_in_sec: e.intent.timeout_timestamp_in_sec as i64,
                     single_domain: e.intent.single_domain,
-                    transaction_hash: transaction_hash_params.clone(),
+                    transaction_hash: transaction_hash_params.to_string(),
                     is_cancelled: false,
                     is_solved: true,
                     cancelled_timestamp_in_sec: None,
@@ -732,15 +785,15 @@ pub async fn store_solana_events(
                     .values(solana_intents_item)
                     .execute(connection);
                 log::warn!("Solana Eth Intent table: {:?}", e.intent.intent_id.clone());
-                println!("Solana Eth Intent table: {:?}", e.intent.intent_id);
+                info!("Solana Eth Intent table: {:?}", e.intent.intent_id);
                 if result.is_err(){
-                    println!("Solana Eth Intent table: {:?}", e.intent.intent_id.clone());
+                    info!("Solana Eth Intent table: {:?}", e.intent.intent_id.clone());
                     log::error!("Solana Eth Intent table: {:?}", e.intent.intent_id.clone());
                     log::error!("Solana Eth Intent table: {:?}", result);
                 }
 
 
-                
+
                 let result = diesel::update(solana_ethereum_intents.filter(intent_id.eq(e.intent.intent_id)))
                     .set((
                         is_solved.eq(true),
@@ -748,13 +801,13 @@ pub async fn store_solana_events(
                     ))
                     .execute(connection);
                 log::warn!("SendFundsToUser: {:?}", result);
-                println!("SendFundsToUser: {:?}", result);
+                info!("SendFundsToUser: {:?}", result);
                 if result.is_err(){
-                    println!("SendFundsToUser: {:?}", result);
+                    info!("SendFundsToUser: {:?}", result);
                     log::error!("SendFundsToUser: {:?}", result);
                 }
             }
-            Event::StoreIntent(e) => {
+            Event::Contract(ContractEvent::StoreIntent(e)) => {
                 let e2 = e.clone();
                 let store_intent_solana_data = crate::models::IntentStoreSolanaEvents {
                     intent_id: e.intent.intent_id.clone(),
@@ -768,16 +821,16 @@ pub async fn store_solana_events(
                     creation_timestamp_in_sec: e.intent.creation_timestamp_in_sec as i64,
                     timeout_timestamp_in_sec: e.intent.timeout_timestamp_in_sec as i64,
                     single_domain: e.intent.single_domain,
-                    transaction_hash: transaction_hash_params.clone(),
+                    transaction_hash: transaction_hash_params.to_string(),
                 };
                 use crate::schema::store_intent_solana_events::dsl::store_intent_solana_events;
                 let result = diesel::insert_into(store_intent_solana_events)
                     .values(&store_intent_solana_data)
                     .execute(connection);
                 log::warn!("StoreIntent id: {:?}", e.intent.intent_id.clone());
-                println!("StoreIntent id: {:?}", e.intent.intent_id.clone());
+                info!("StoreIntent id: {:?}", e.intent.intent_id.clone());
                 if result.is_err(){
-                    println!("StoreIntent id: {:?}", e.intent.intent_id.clone());
+                    info!("StoreIntent id: {:?}", e.intent.intent_id.clone());
                     log::error!("StoreIntent id: {:?}", e.intent.intent_id.clone());
                 }
 
@@ -814,7 +867,7 @@ pub async fn store_solana_events(
                     creation_timestamp_in_sec: e.intent.creation_timestamp_in_sec as i64,
                     timeout_timestamp_in_sec: e.intent.timeout_timestamp_in_sec as i64,
                     single_domain: e.intent.single_domain,
-                    transaction_hash: transaction_hash_params.clone(),
+                    transaction_hash: transaction_hash_params.to_string(),
                     is_cancelled: false,
                     is_solved: false,
                     cancelled_timestamp_in_sec: None,
@@ -829,18 +882,18 @@ pub async fn store_solana_events(
                     .values(solana_intents_item)
                     .execute(connection);
                 log::warn!("Solana Eth Intent table: {:?}", e.intent.intent_id.clone());
-                println!("Solana Eth Intent table: {:?}", e.intent.intent_id);
+                info!("Solana Eth Intent table: {:?}", e.intent.intent_id);
                 if result.is_err(){
-                    println!("Solana Eth Intent table: {:?}", e.intent.intent_id.clone());
+                    info!("Solana Eth Intent table: {:?}", e.intent.intent_id.clone());
                     log::error!("Solana Eth Intent table: {:?}", e.intent.intent_id.clone());
                     log::error!("Solana Eth Intent table: {:?}", result);
                 }
             },
-            Event::SendFundsToUserCrossChain(e) => {
+            Event::Contract(ContractEvent::SendFundsToUserCrossChain(e)) => {
                 let intent_id_data = e.memo.split(",").collect::<Vec<&str>>();
                 if intent_id_data.len() < 1{
                     log::error!("No intent_id found in SendFundsToUserCrossChain: {:?}", e.memo);
-                    println!("No intent_id found in SendFundsToUserCrossChain: {:?}", e.memo);
+                    info!("No intent_id found in SendFundsToUserCrossChain: {:?}", e.memo);
                     continue;
                 }
                 let intent_id_data = intent_id_data[0].to_string();
@@ -853,12 +906,26 @@ pub async fn store_solana_events(
                     ))
                     .execute(connection);
                 log::warn!("SendFundsToUserCrossChain: {:?}", intent_id_data);
-                println!("SendFundsToUserCrossChain: {:?}", intent_id_data);
+                info!("SendFundsToUserCrossChain: {:?}", intent_id_data);
                 if result.is_err(){
-                    println!("SendFundsToUserCrossChain: {:?}", intent_id_data);
+                    info!("SendFundsToUserCrossChain: {:?}", intent_id_data);
                     log::error!("SendFundsToUserCrossChain: {:?}", intent_id_data);
                 }
             },
+            Event::Parsed(ParsedEvent::OnCancelIntent(ev)) => {
+                let current_time = ev.tx_time as i64;
+                use crate::schema::solana_ethereum_intents::dsl::solana_ethereum_intents;
+                let result = diesel::update(solana_ethereum_intents.filter(intent_id.eq(ev.intent_id.clone())))
+                    .set((
+                        is_cancelled.eq(true),
+                        cancelled_timestamp_in_sec.eq(current_time),
+                    ))
+                    .execute(connection);
+                log::info!("OnCancelIntent: {:?}", intent_id);
+                if let Err(e) = result {
+                    log::error!("OnCancelIntent error: {}, {e:?}", ev.intent_id);
+                }
+            }
             _ => {}
         }
     }

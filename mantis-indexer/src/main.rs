@@ -3,7 +3,7 @@ mod chains;
 use crate::solana::solana_chain::solana_listening;
 use actix_web::{web, App, HttpResponse, HttpServer, Responder};
 use ethereum::ethereum_chain::ethereum_listening;
-use log::LevelFilter;
+use log::{info, LevelFilter};
 use models::SolanaEthIntents;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
@@ -26,6 +26,9 @@ mod models;
 mod utils;
 
 use crate::chains::*;
+use crate::schema::solana_ethereum_intents::is_cancelled;
+use crate::utils::PeriodEnum;
+
 #[cfg(test)]
 mod tests;
 
@@ -64,9 +67,14 @@ pub struct Intent{
 pub struct GetIntentsQuery {
     pub search: Option<String>,                 // Optional search term
     pub period: Option<u8>,      // Optional period filter
+    pub period_seconds: Option<u64>,      // Optional period seconds filter
+    pub timeout_period_seconds: Option<u64>,      // Optional timeout period seconds filter
     pub chain: Option<u8>,  // Optional chain filter
     pub limit: Option<u32>,                     // Optional limit
     pub page: Option<u32>,                      // Optional page
+    pub is_solved: Option<bool>,
+    pub is_cancelled: Option<bool>,
+    pub is_timedout: Option<bool>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -92,9 +100,14 @@ pub const MANTIS_INDEXER_ADMIN2024: &str = "MantisIndexerAdmin2024";
     params(
         ("search" = String, Query, description = "Search term to filter intents"),
         ("period" = u8, Query, description = "Period filter, 0 = All, 1 = Today, 2 = Last 7 days, 3 = Last 30 days"),
+        ("period_seconds" = u64, Query, description = "Period seconds"),
+        ("timeout_period_seconds" = u64, Query, description = "Period for timeouts seconds"),
         ("chain" = u8, Query, description = "Chain filter, 0 = All, 1 = Ethereum, 2 = Solana"),
         ("limit" = u32, Query, description = "Limit the number of results"),
-        ("page" = u32, Query, description = "Pagination page number")
+        ("page" = u32, Query, description = "Pagination page number"),
+        ("is_solved" = bool, Query, description = "Return only solved/unsolved intents"),
+        ("is_cancelled" = bool, Query, description = "Return only cancelled/not cancelled intents"),
+        ("is_timedout" = bool, Query, description = "Return only timedout/not timedout intents"),
     ),
     responses(
         (status = 200, description = "Successful response", body = IntentResp),
@@ -108,22 +121,30 @@ pub async fn get_intents(query: web::Query<GetIntentsQuery>,
     let mut search = query_params.search.unwrap_or_else(|| "".to_string());
     let period = query_params.period.unwrap_or(0); // Default period if not provided
     let chain = query_params.chain.unwrap_or(0); // Default chain if not provided
-    let limit = query_params.limit.unwrap_or(10); // Default limit if not provided
+    let limit = query_params.limit.unwrap_or(100); // Default limit if not provided
     let page = query_params.page.unwrap_or(1);    // Default page if not provided
 
     search = search.trim().to_string();
 
-    let result = utils::get_eth_solana_intents(search,
-        period.into(),
+    let period_enum = period.into();
+    let timeout_period = query_params.timeout_period_seconds.map(Duration::from_secs);
+    let result = utils::get_eth_solana_intents(
+        search,
+        period_enum,
+        timeout_period,
         chain.into(),
         limit,
         page,
-        connection);
+        query_params.is_solved,
+        query_params.is_cancelled,
+        query_params.is_timedout,
+        connection,
+    );
     let mut ret = vec![];
     for i in result {
         let current_time = chrono::Utc::now().timestamp();
         let mut timeout_timestamp_in_sec = i.timeout_timestamp_in_sec;
-        if  i.chain_id == 0{
+        if  i.chain_id == 0 {
             timeout_timestamp_in_sec = i.creation_timestamp_in_sec + timeout_timestamp_in_sec;
         }
         //status 0 - pending, 1 - timeout, 2 - cancelled, 3 - solved
@@ -138,7 +159,6 @@ pub async fn get_intents(query: web::Query<GetIntentsQuery>,
         else {
             0
         };
-
 
         let ret_item = Intent{
             id: i.id,
@@ -240,7 +260,7 @@ pub async fn get_intent(
 
 pub fn setup_logging() {
     env_logger::builder()
-        .filter_level(LevelFilter::Warn)
+        .filter_level(LevelFilter::Info)
         .format_module_path(false)
         .init();
 }
@@ -420,7 +440,7 @@ async fn main2() {
     // let tx_clone = Arc::clone(&tx);
     let handle0 = tokio::spawn(async {
         match ethereum_listening().await {
-            Ok(_) => println!("Ethereum listening finished"),
+            Ok(_) => info!("Ethereum listening finished"),
             Err(e) => panic!("Ethereum listening failed with error: {}", e),
         }
     });
@@ -428,7 +448,7 @@ async fn main2() {
     // let tx_clone = Arc::clone(&tx);
     // let handle1 = tokio::spawn(async {
     //     match solana_listening(tx_clone).await {
-    //         Ok(_) => println!("Solana listening finished"),
+    //         Ok(_) => info!("Solana listening finished"),
     //         Err(e) => panic!("Solana listening failed with error: {}", e),
     //     }
     // });
@@ -469,7 +489,7 @@ async fn main() -> std::io::Result<()> {
     let x = price_client::get_price("8AS9yeGsAwvTs9gCDKMmB2MgX8NiSvv4uppH61yqpump".to_string()).await.unwrap();
     log::warn!("horny price: {:?}", x);
 
-    
+
 
 
     // let connection = &mut crate::utils::establish_connection();
@@ -529,8 +549,8 @@ async fn main() -> std::io::Result<()> {
 
     let address = std::env::var("ADDRESS").unwrap_or("0.0.0.0".to_string());
 
-    println!("Address: {}", address);
-    println!("Port: {}", port);
+    info!("Address: {}", address);
+    info!("Port: {}", port);
 
     // let (tx, _rx) = broadcast::channel(50);
     // let tx = Arc::new(tx);
@@ -542,17 +562,17 @@ async fn main() -> std::io::Result<()> {
         loop {
             let handle0 = tokio::spawn(async {
                 match ethereum_listening().await {
-                    Ok(_) => println!("Ethereum listening finished"),
-                    Err(e) => println!("Ethereum listening failed with error: {}", e),
+                    Ok(_) => info!("Ethereum listening finished"),
+                    Err(e) => info!("Ethereum listening failed with error: {}", e),
                 };
             });
             match handle0.await {
-                Ok(_) => println!("Ethereum task completed successfully."),
+                Ok(_) => info!("Ethereum task completed successfully."),
                 Err(join_err) => {
                     if join_err.is_panic() {
-                        println!("Ethereum task panicked! Restarting...");
+                        info!("Ethereum task panicked! Restarting...");
                     } else {
-                        println!("Ethereum task failed unexpectedly: {:?}", join_err);
+                        info!("Ethereum task failed unexpectedly: {:?}", join_err);
                     }
                 }
             }
@@ -564,8 +584,8 @@ async fn main() -> std::io::Result<()> {
 
     // let handle0 = tokio::spawn(async {
     //     match ethereum_listening().await {
-    //         Ok(_) => println!("Ethereum listening finished"),
-    //         Err(e) => println!("Ethereum listening failed with error: {}", e),
+    //         Ok(_) => info!("Ethereum listening finished"),
+    //         Err(e) => info!("Ethereum listening failed with error: {}", e),
     //     };
     // });
 
@@ -573,17 +593,17 @@ async fn main() -> std::io::Result<()> {
         loop {
             let handle0 = tokio::spawn(async {
                 match solana_listening().await {
-                    Ok(_) => println!("Solana listening finished"),
-                    Err(e) => println!("Solana listening failed with error: {}", e),
+                    Ok(_) => info!("Solana listening finished"),
+                    Err(e) => info!("Solana listening failed with error: {}", e),
                 };
             });
             match handle0.await {
-                Ok(_) => println!("Solana task completed successfully."),
+                Ok(_) => info!("Solana task completed successfully."),
                 Err(join_err) => {
                     if join_err.is_panic() {
-                        println!("Solana task panicked! Restarting...");
+                        info!("Solana task panicked! Restarting...");
                     } else {
-                        println!("Solana task failed unexpectedly: {:?}", join_err);
+                        info!("Solana task failed unexpectedly: {:?}", join_err);
                     }
                 }
             }
@@ -594,8 +614,8 @@ async fn main() -> std::io::Result<()> {
     // let tx_clone = Arc::clone(&tx);
     // let handle1 = tokio::spawn(async {
     //     match solana_listening().await {
-    //         Ok(_) => println!("Solana listening finished"),
-    //         Err(e) => println!("Solana listening failed with error: {}", e),
+    //         Ok(_) => info!("Solana listening finished"),
+    //         Err(e) => info!("Solana listening failed with error: {}", e),
     //     };
     // });
 

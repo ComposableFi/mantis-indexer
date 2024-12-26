@@ -155,7 +155,7 @@ pub mod ethereum_chain {
         // Create the provider
         let provider = Provider::<Http>::try_from(provider_url).map_err(|e| {
             let err_msg = format!("Failed to create provider: {}", e);
-            eprintln!("{}", err_msg);
+            error!("{}", err_msg);
             err_msg
         })?;
         let provider = Arc::new(provider);
@@ -163,7 +163,7 @@ pub mod ethereum_chain {
         // Parse the private key and create the wallet
         let wallet: LocalWallet = private_key.parse().map_err(|e| {
             let err_msg = format!("Failed to parse private key: {}", e);
-            eprintln!("{}", err_msg);
+            error!("{}", err_msg);
             err_msg
         })?;
         let wallet = wallet.with_chain_id(1u64); // Mainnet
@@ -172,7 +172,7 @@ pub mod ethereum_chain {
         // Parse contract address
         let contract_address = contract_address.parse::<Address>().map_err(|e| {
             let err_msg = format!("Failed to parse contract address: {}", e);
-            eprintln!("{}", err_msg);
+            error!("{}", err_msg);
             err_msg
         })?;
         let contract = Escrow::new(contract_address, wallet.clone());
@@ -186,12 +186,12 @@ pub mod ethereum_chain {
             accounts,
         );
 
-        println!("cancel: {intent_id}, {single_domain}, {str_accounts}");
+        info!("cancel: {intent_id}, {single_domain}, {str_accounts}");
 
         let pending_tx = contract.send();
         let tx = pending_tx.await.map_err(|e| {
             let err_msg = format!("Failed to send transaction: {}", e);
-            eprintln!("{}", err_msg);
+            error!("{}", err_msg);
             err_msg
         })?;
 
@@ -200,7 +200,7 @@ pub mod ethereum_chain {
             .await
             .map_err(|e| {
                 let err_msg = format!("Transaction receipt awaiting failed: {}", e);
-                eprintln!("{}", err_msg);
+                error!("{}", err_msg);
                 err_msg
             })?
             .ok_or_else(|| "Transaction failed or not found".to_string())?;
@@ -212,7 +212,7 @@ pub mod ethereum_chain {
         // Create the provider, handling any errors that may occur
         let provider = Provider::<Http>::try_from(rpc_url).map_err(|e| {
             let err_msg = format!("Failed to create provider: {}", e);
-            eprintln!("{}", err_msg);
+            error!("{}", err_msg);
             err_msg
         })?;
 
@@ -225,7 +225,7 @@ pub mod ethereum_chain {
                 }
                 Err(e) => {
                     // Log the error and retry after a delay
-                    eprintln!("Failed to get block number: {}", e);
+                    error!("Failed to get block number: {}", e);
                     tokio::time::sleep(std::time::Duration::from_millis(500)).await;
                 }
             }
@@ -235,10 +235,11 @@ pub mod ethereum_chain {
     }
 
     use futures::stream::StreamExt;
+    use log::{error, info};
 
     pub async fn ethereum_listening(
     ) -> Result<(), String> {
-        println!("Starting Ethereum listener");
+        info!("Starting Ethereum listener");
         let connection = &mut crate::utils::establish_connection();
         let rpc_url = env::var("ETHEREUM_RPC")
             .map_err(|e| format!("Failed to get ETHEREUM_RPC environment variable: {}", e))?;
@@ -294,7 +295,7 @@ pub mod ethereum_chain {
                             if let Some(topic) = topics.get(0) {
 
                                 fn fetch_event<T: SolEvent>(topic: &H256, data: String, topic_str: &str, from_str: &str) -> Result<Option<T>, String> {
-                                    println!("topic: {:?}", topic);
+                                    info!("topic: {:?}", topic);
                                     if topic != &H256::from_str(
                                         topic_str,
                                     ).map_err(|e| format!("Failed to parse H256: {}", e))?{
@@ -310,7 +311,7 @@ pub mod ethereum_chain {
                                     Ok(Some(event))
                                 }
 
-                                println!("topic: {:?}", topic);
+                                info!("topic: {:?}", topic);
 
                                 if let Some(topic) = topics.get(0) {
                                     if topic == &H256::from_str(
@@ -349,7 +350,7 @@ pub mod ethereum_chain {
                                             }
                                         };
                                         // let current_time = chrono::Utc::now().timestamp();
-                                        //current time in sec 
+                                        //current time in sec
                                         let current_time = time::SystemTime::now()
                                             .duration_since(time::UNIX_EPOCH)
                                             .unwrap()
@@ -466,8 +467,6 @@ pub mod ethereum_chain {
                                 //     continue;
                                 // }
 
-
-
                                 let update_intent = fetch_event::<UpdateIntent>(&topic, data.clone(), "69c400fdb055bc268056963cf3efc35481c65b0e50e39407d150445360cae82d", "0x69c400fdb055bc268056963cf3efc35481c65b0e50e39407d150445360cae82d")?;
                                 if let Some(update_intent) = update_intent{
                                     let intent_id = U256::from_dec_str(&update_intent.intentId.to_string()).unwrap();
@@ -509,7 +508,7 @@ pub mod ethereum_chain {
                         }
                     }
                     Err(err) => {
-                        eprintln!("Error fetching logs: {:?}", err);
+                        error!("Error fetching logs: {:?}", err);
                         return Err(format!("Error fetching logs: {}", err));
                     }
                 }
