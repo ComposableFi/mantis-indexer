@@ -182,12 +182,11 @@ pub fn get_eth_solana_intents(
     is_cancelled_param: Option<bool>,
     is_timedout_param: Option<bool>,
     connection: &mut PgConnection,
-) -> Vec<SelectSolanaEthIntents> {
+) -> (Vec<SelectSolanaEthIntents>, i64) {
 
     use crate::schema::solana_ethereum_intents::dsl::solana_ethereum_intents;
 
-    let page_params = page_params.max(1);
-    let offset_params = (page_params - 1) * limit_params;
+    
 
     // Start building the query
     let mut query = solana_ethereum_intents.into_boxed(); // Use `into_boxed` for dynamic filtering
@@ -202,17 +201,6 @@ pub fn get_eth_solana_intents(
                 .or(user_in.eq(&search_params))
                 .or(transaction_hash.eq(&search_params)),
         );
-    }
-
-    if period_params != PeriodEnum::All {
-        let current_time = chrono::Utc::now().timestamp();
-        let start_time = match period_params {
-            PeriodEnum::OneDay => current_time - 24 * 60 * 60,
-            PeriodEnum::OneWeek => current_time - 7 * 24 * 60 * 60,
-            PeriodEnum::OneMonth => current_time - 30 * 24 * 60 * 60,
-            _ => current_time,
-        };
-        query = query.filter(creation_timestamp_in_sec.ge(start_time));
     }
 
     match chain_search_params{
@@ -260,6 +248,90 @@ pub fn get_eth_solana_intents(
         }
     }
 
+    //query the count of items in the database for pagination
+    use diesel::dsl::count_star;
+    
+    let total_count_i64: i64 = query
+        .select(count_star())
+        .get_result(connection).unwrap_or(0);
+
+    /* __________________________________________________________________________ */
+    //repeat the query to fetch the actual data. query type is not Clone or Copy. and to dynamic to use in a return fn statement to reuse the query. so copy past.
+
+    // Start building the query
+    let mut query = solana_ethereum_intents.into_boxed(); // Use `into_boxed` for dynamic filtering
+
+    // Filter out records where intent_id is empty
+    query = query.filter(intent_id.ne(""));
+
+    // Add search filters if `search_params` is not empty
+    if !search_params.is_empty() {
+        query = query.filter(
+            intent_id.eq(&search_params)
+                .or(user_in.eq(&search_params))
+                .or(transaction_hash.eq(&search_params)),
+        );
+    }
+
+    match chain_search_params{
+        ChainSearchEnum::Ethereum => {
+            query = query.filter(chain_id.eq(0));
+        },
+        ChainSearchEnum::Solana => {
+            query = query.filter(chain_id.eq(1));
+        },
+        _ => {}
+    }
+
+    // Add is_solved filter if provided
+    if let Some(solved) = is_solved_param {
+        query = query.filter(is_solved.eq(solved));
+    }
+
+    // Add is_cancelled filter if provided
+    if let Some(cancelled) = is_cancelled_param {
+        query = query.filter(is_cancelled.eq(cancelled));
+    }
+
+    // Add timeout-related filters if is_timedout is provided
+    if let Some(is_timed_out) = is_timedout_param {
+        // use diesel::sql_types::ops::Sub;
+        use diesel::expression::SqlLiteral;
+        let current_timestamp = chrono::Utc::now().timestamp();
+        if is_timed_out {
+            // If checking for timed out intents
+            use diesel::expression::BoxableExpression;
+
+            let mut query_filter: Box<dyn BoxableExpression<solana_ethereum_intents, _, SqlType = Bool>> =
+                Box::new(timeout_timestamp_in_sec.le(current_timestamp));
+
+            if let Some(timeout_period) = timeout_period {
+                query_filter = Box::new(query_filter.and(
+                    sql::<Bool>(&format!("{current_timestamp} - timeout_timestamp_in_sec <= "))
+                        .bind::<Integer, _>(timeout_period.as_secs() as i32)
+                ));
+            }
+            query = query.filter(query_filter);
+        } else {
+            // If checking for non-timed out intents
+            query = query.filter(timeout_timestamp_in_sec.gt(current_timestamp));
+        }
+    }
+
+    if period_params != PeriodEnum::All {
+        let current_time = chrono::Utc::now().timestamp();
+        let start_time = match period_params {
+            PeriodEnum::OneDay => current_time - 24 * 60 * 60,
+            PeriodEnum::OneWeek => current_time - 7 * 24 * 60 * 60,
+            PeriodEnum::OneMonth => current_time - 30 * 24 * 60 * 60,
+            _ => current_time,
+        };
+        query = query.filter(creation_timestamp_in_sec.ge(start_time));
+    }
+
+    let page_params = page_params.max(1);
+    let offset_params = (page_params - 1) * limit_params;
+
     // Query the database
     let result = query
         .order(creation_timestamp_in_sec.desc())
@@ -267,7 +339,7 @@ pub fn get_eth_solana_intents(
         .limit(limit_params.into())               // Fetch `x` rows
         .load::<SelectSolanaEthIntents>(connection) // Execute query
         .expect("Error loading solana_ethereum_intents");
-    return result;
+    return (result, total_count_i64);
 }
 
 pub fn get_intents_for_dashboard(

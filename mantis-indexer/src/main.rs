@@ -35,6 +35,7 @@ mod tests;
 #[derive(Serialize, Deserialize, Clone, Debug, ToSchema)]
 pub struct IntentResp {
     pub data: Vec<Intent>,
+    pub total_count: i64,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, ToSchema)]
@@ -128,7 +129,8 @@ pub async fn get_intents(query: web::Query<GetIntentsQuery>,
 
     let period_enum = period.into();
     let timeout_period = query_params.timeout_period_seconds.map(Duration::from_secs);
-    let result = utils::get_eth_solana_intents(
+    use crate::models::SelectSolanaEthIntents;
+    let result: (Vec<SelectSolanaEthIntents>, i64) = utils::get_eth_solana_intents(
         search,
         period_enum,
         timeout_period,
@@ -141,7 +143,7 @@ pub async fn get_intents(query: web::Query<GetIntentsQuery>,
         connection,
     );
     let mut ret = vec![];
-    for i in result {
+    for i in result.0 {
         let current_time = chrono::Utc::now().timestamp();
         let mut timeout_timestamp_in_sec = i.timeout_timestamp_in_sec;
         if  i.chain_id == 0 {
@@ -186,7 +188,8 @@ pub async fn get_intents(query: web::Query<GetIntentsQuery>,
         ret.push(ret_item);
     }
     let x = IntentResp{
-        data: ret
+        data: ret,
+        total_count: result.1
     };
 
     HttpResponse::Ok().body(serde_json::to_string(&x).unwrap())
@@ -249,7 +252,8 @@ pub async fn get_intent(
             price_token_out: i.price_token_out,
         };
         let x = IntentResp{
-            data: vec![ret_item]
+            data: vec![ret_item],
+            total_count: 1
         };
 
         return HttpResponse::Ok().body(serde_json::to_string(&x).unwrap());
