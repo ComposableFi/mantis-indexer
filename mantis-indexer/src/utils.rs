@@ -464,6 +464,9 @@ pub async fn stats(
             else if i.token_out == "8AS9yeGsAwvTs9gCDKMmB2MgX8NiSvv4uppH61yqpump" && i.creation_timestamp_in_sec < 1734185385{
                 //use that just fetched from service.
             }
+            else if i.token_out == "CefZxozhhxK88XPJoeWBczYSaBPd35tsKnziTH6Cpump" && i.creation_timestamp_in_sec < 1735822921{
+                //use that just fetched from service.
+            }
             else{
                 token_in_price.price = token_in_price_db;
             }
@@ -480,6 +483,9 @@ pub async fn stats(
                 //use that just fetched from service.
             }
             else if i.token_out == "8AS9yeGsAwvTs9gCDKMmB2MgX8NiSvv4uppH61yqpump" && i.creation_timestamp_in_sec < 1734185385{
+                //use that just fetched from service.
+            }
+            else if i.token_out == "CefZxozhhxK88XPJoeWBczYSaBPd35tsKnziTH6Cpump" && i.creation_timestamp_in_sec < 1735822921{
                 //use that just fetched from service.
             }
             else{
