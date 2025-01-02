@@ -59,7 +59,7 @@ pub async fn get_price(smart_contract: String) -> Result<Option<PriceResult>, re
     if !high_precision_values.is_empty() {
         // let total: f64 = high_precision_values.iter().sum();
         // let avg = total / high_precision_values.len() as f64;
-        let mut avg = get_avg(high_precision_values.clone(), 1.5, parsed.symbol.as_str());
+        let mut avg = get_avg(high_precision_values.clone(), 1.5);
         if avg.is_none() {
             avg = Some(high_precision_values[0]);
         }
@@ -86,7 +86,7 @@ pub async fn get_price(smart_contract: String) -> Result<Option<PriceResult>, re
     return Ok(None)
 }
 
-fn get_avg(prices: Vec<f64>, threshold: f64, name: &str) -> Option::<f64> {
+fn get_avg(prices: Vec<f64>, threshold: f64) -> Option::<f64> {
     let mean: f64 = prices.iter().sum::<f64>() / prices.len() as f64;
 
     let variance: f64 = prices
@@ -97,25 +97,15 @@ fn get_avg(prices: Vec<f64>, threshold: f64, name: &str) -> Option::<f64> {
 
     let std_dev = variance.sqrt();
 
-    let mut new_v: Vec::<f64>;
-
-    if name == "KIRA" {
-        new_v = prices.clone()
-        .into_iter()
-        .filter(|&price| (price - mean).abs() <= mean)
-        .collect();
-    }
-    else{
-        new_v = prices.clone()
-        .into_iter()
-        .filter(|&price| (price - mean).abs() <= threshold * std_dev)
-        .collect();
-    }
-
     // let new_v: Vec::<f64> = prices
-    // .into_iter()
-    // .filter(|&price| (price - mean).abs() <= mean)
-    // .collect();
+    //     .into_iter()
+    //     .filter(|&price| (price - mean).abs() <= threshold * std_dev)
+    //     .collect();
+
+    let new_v: Vec::<f64> = prices
+    .into_iter()
+    .filter(|&price| (price - mean).abs() <= mean)
+    .collect();
 
     if new_v.is_empty() {
         return None;
