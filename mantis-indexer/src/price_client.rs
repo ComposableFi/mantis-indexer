@@ -97,10 +97,16 @@ fn get_avg(prices: Vec<f64>, threshold: f64) -> Option::<f64> {
 
     let std_dev = variance.sqrt();
 
+    // let new_v: Vec::<f64> = prices
+    //     .into_iter()
+    //     .filter(|&price| (price - mean).abs() <= threshold * std_dev)
+    //     .collect();
+
     let new_v: Vec::<f64> = prices
-        .into_iter()
-        .filter(|&price| (price - mean).abs() <= threshold * std_dev)
-        .collect();
+    .into_iter()
+    .filter(|&price| (price - mean).abs() <= mean)
+    .collect();
+
     if new_v.is_empty() {
         return None;
     }

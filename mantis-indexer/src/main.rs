@@ -490,8 +490,11 @@ async fn main() -> std::io::Result<()> {
     // let x = price_client::get_price("JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN".to_string()).await.unwrap();
     // log::warn!("Price: {:?}", x);
 
-    let x = price_client::get_price("8AS9yeGsAwvTs9gCDKMmB2MgX8NiSvv4uppH61yqpump".to_string()).await.unwrap();
-    log::warn!("horny price: {:?}", x);
+    let x = price_client::get_price("CefZxozhhxK88XPJoeWBczYSaBPd35tsKnziTH6Cpump".to_string()).await.unwrap();
+    // let x = price_client::get_price("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v".to_string()).await.unwrap();
+    // let x = price_client::get_price("Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB".to_string()).await.unwrap();
+    log::warn!("price: {:?}", x);
+
 
 
 
