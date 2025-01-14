@@ -6,23 +6,23 @@ use ethereum::ethereum_chain::ethereum_listening;
 use log::{info, LevelFilter};
 use models::SolanaEthIntents;
 use serde::{Deserialize, Serialize};
-use utoipa::ToSchema;
-use utoipa_swagger_ui::SwaggerUi;
+use std::sync::Arc;
 use std::time::Duration;
 use std::{env, panic, result, thread};
-use std::sync::Arc;
 use tokio::net::TcpListener;
 use tokio::sync::broadcast;
+use utoipa::ToSchema;
 use utoipa::{
     openapi::security::{ApiKey, ApiKeyValue, SecurityScheme},
     Modify, OpenApi,
 };
+use utoipa_swagger_ui::SwaggerUi;
 
 mod cmc;
 mod price_client;
 
-mod schema;
 mod models;
+mod schema;
 mod utils;
 
 use crate::chains::*;
@@ -39,7 +39,7 @@ pub struct IntentResp {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, ToSchema)]
-pub struct Intent{
+pub struct Intent {
     pub id: i32,
     pub intent_id: String,
     pub is_cancelled: bool,
@@ -63,16 +63,15 @@ pub struct Intent{
     pub price_token_out: Option<f64>,
 }
 
-
 #[derive(Deserialize, Serialize)]
 pub struct GetIntentsQuery {
-    pub search: Option<String>,                 // Optional search term
-    pub period: Option<u8>,      // Optional period filter
-    pub period_seconds: Option<u64>,      // Optional period seconds filter
-    pub timeout_period_seconds: Option<u64>,      // Optional timeout period seconds filter
-    pub chain: Option<u8>,  // Optional chain filter
-    pub limit: Option<u32>,                     // Optional limit
-    pub page: Option<u32>,                      // Optional page
+    pub search: Option<String>,              // Optional search term
+    pub period: Option<u8>,                  // Optional period filter
+    pub period_seconds: Option<u64>,         // Optional period seconds filter
+    pub timeout_period_seconds: Option<u64>, // Optional timeout period seconds filter
+    pub chain: Option<u8>,                   // Optional chain filter
+    pub limit: Option<u32>,                  // Optional limit
+    pub page: Option<u32>,                   // Optional page
     pub is_solved: Option<bool>,
     pub is_cancelled: Option<bool>,
     pub is_timedout: Option<bool>,
@@ -80,17 +79,17 @@ pub struct GetIntentsQuery {
 
 #[derive(Deserialize, Serialize)]
 pub struct GetStatsQuery {
-    pub period: Option<u8>,      // Optional period filter
-    pub chain: Option<u8>,  // Optional chain filter
-    pub solved_only: Option<bool>,  // Optional chain filter
+    pub period: Option<u8>,        // Optional period filter
+    pub chain: Option<u8>,         // Optional chain filter
+    pub solved_only: Option<bool>, // Optional chain filter
 }
 
 #[derive(Deserialize, Serialize)]
 pub struct GetVolumeQuery {
     pub timestamp: Option<i64>,
-    pub period: Option<u8>,      // Optional period filter
-    pub chain: Option<u8>,  // Optional chain filter
-    pub solved_only: Option<bool>,  // Optional chain filter
+    pub period: Option<u8>,        // Optional period filter
+    pub chain: Option<u8>,         // Optional chain filter
+    pub solved_only: Option<bool>, // Optional chain filter
 }
 
 pub const MANTIS_INDEXER_ADMIN2024: &str = "MantisIndexerAdmin2024";
@@ -115,24 +114,25 @@ pub const MANTIS_INDEXER_ADMIN2024: &str = "MantisIndexerAdmin2024";
         (status = 400, description = "Invalid request parameters")
     )
 )]
-pub async fn get_intents(query: web::Query<GetIntentsQuery>,
-) -> impl Responder {
+pub async fn get_intents(query: web::Query<GetIntentsQuery>) -> impl Responder {
     let connection = &mut crate::utils::establish_connection();
     let query_params = query.into_inner();
     let mut search = query_params.search.unwrap_or_else(|| "".to_string());
     let period = query_params.period.unwrap_or(0); // Default period if not provided
     let chain = query_params.chain.unwrap_or(0); // Default chain if not provided
     let limit = query_params.limit.unwrap_or(100); // Default limit if not provided
-    let page = query_params.page.unwrap_or(1);    // Default page if not provided
+    let page = query_params.page.unwrap_or(1); // Default page if not provided
 
     search = search.trim().to_string();
 
     let period_enum = period.into();
     let timeout_period = query_params.timeout_period_seconds.map(Duration::from_secs);
+    let period_seconds = query_params.period_seconds.map(Duration::from_secs);
     use crate::models::SelectSolanaEthIntents;
     let result: (Vec<SelectSolanaEthIntents>, i64) = utils::get_eth_solana_intents(
         search,
         period_enum,
+        period_seconds,
         timeout_period,
         chain.into(),
         limit,
@@ -146,7 +146,7 @@ pub async fn get_intents(query: web::Query<GetIntentsQuery>,
     for i in result.0 {
         let current_time = chrono::Utc::now().timestamp();
         let mut timeout_timestamp_in_sec = i.timeout_timestamp_in_sec;
-        if  i.chain_id == 0 {
+        if i.chain_id == 0 {
             timeout_timestamp_in_sec = i.creation_timestamp_in_sec + timeout_timestamp_in_sec;
         }
         //status 0 - pending, 1 - timeout, 2 - cancelled, 3 - solved
@@ -154,15 +154,14 @@ pub async fn get_intents(query: web::Query<GetIntentsQuery>,
             2
         } else if i.is_solved {
             3
-        } else if current_time > timeout_timestamp_in_sec{
+        } else if current_time > timeout_timestamp_in_sec {
             //check if pending but maybe expired
             1
-        }
-        else {
+        } else {
             0
         };
 
-        let ret_item = Intent{
+        let ret_item = Intent {
             id: i.id,
             intent_id: i.intent_id,
             is_cancelled: i.is_cancelled,
@@ -187,14 +186,13 @@ pub async fn get_intents(query: web::Query<GetIntentsQuery>,
         };
         ret.push(ret_item);
     }
-    let x = IntentResp{
+    let x = IntentResp {
         data: ret,
-        total_count: result.1
+        total_count: result.1,
     };
 
     HttpResponse::Ok().body(serde_json::to_string(&x).unwrap())
 }
-
 
 #[utoipa::path(
     get,
@@ -209,7 +207,7 @@ pub async fn get_intents(query: web::Query<GetIntentsQuery>,
     )
 )]
 pub async fn get_intent(
-    search: web::Path<String>,   // Extracting intent_id from the URL path
+    search: web::Path<String>, // Extracting intent_id from the URL path
 ) -> impl Responder {
     let connection = &mut crate::utils::establish_connection();
     // Fetch the intent by ID using the provided function
@@ -221,14 +219,13 @@ pub async fn get_intent(
             2
         } else if i.is_solved {
             3
-        } else if i.timeout_timestamp_in_sec > current_time{
+        } else if i.timeout_timestamp_in_sec > current_time {
             //check if pending but maybe expired
             1
-        }
-        else {
+        } else {
             0
         };
-        let ret_item = Intent{
+        let ret_item = Intent {
             id: i.id,
             intent_id: i.intent_id,
             is_cancelled: i.is_cancelled,
@@ -251,16 +248,15 @@ pub async fn get_intent(
             price_token_in: i.price_token_in,
             price_token_out: i.price_token_out,
         };
-        let x = IntentResp{
+        let x = IntentResp {
             data: vec![ret_item],
-            total_count: 1
+            total_count: 1,
         };
 
         return HttpResponse::Ok().body(serde_json::to_string(&x).unwrap());
     }
     return HttpResponse::NotFound().finish();
 }
-
 
 pub fn setup_logging() {
     env_logger::builder()
@@ -270,10 +266,10 @@ pub fn setup_logging() {
 }
 
 #[derive(Serialize, Deserialize, ToSchema)]
-struct CmcSymbolsStoreParams{
+struct CmcSymbolsStoreParams {
     smart_contract_address: String,
     cmc_symbol: String,
-    secret: String
+    secret: String,
 }
 
 //post method to store new CmcSymbols
@@ -289,7 +285,7 @@ struct CmcSymbolsStoreParams{
     )
 )]
 pub async fn store_cmc_symbol(
-    cmc_symbol: web::Json<CmcSymbolsStoreParams>,   // Extracting intent_id from the URL path
+    cmc_symbol: web::Json<CmcSymbolsStoreParams>, // Extracting intent_id from the URL path
 ) -> impl Responder {
     let connection = &mut crate::utils::establish_connection();
     let post_params = cmc_symbol.into_inner();
@@ -303,11 +299,11 @@ pub async fn store_cmc_symbol(
     let result = utils::insert_cmc_symbol(
         post_params.smart_contract_address,
         post_params.cmc_symbol,
-        connection);
+        connection,
+    );
     if result.is_ok() {
         return HttpResponse::Ok().body("Successfully stored the CmcSymbol");
-    }
-    else {
+    } else {
         return HttpResponse::BadRequest().body("Failed to store the CmcSymbol");
     }
 }
@@ -325,7 +321,7 @@ pub async fn store_cmc_symbol(
     )
 )]
 pub async fn del_cmc_symbol(
-    cmc_symbol: web::Json<CmcSymbolsStoreParams>,   // Extracting intent_id from the URL path
+    cmc_symbol: web::Json<CmcSymbolsStoreParams>, // Extracting intent_id from the URL path
 ) -> impl Responder {
     let connection = &mut crate::utils::establish_connection();
     let post_params = cmc_symbol.into_inner();
@@ -336,13 +332,10 @@ pub async fn del_cmc_symbol(
         return HttpResponse::BadRequest().body("Invalid secret");
     }
 
-    let result = utils::delete_cmc_symbol(
-        post_params.smart_contract_address,
-        connection);
+    let result = utils::delete_cmc_symbol(post_params.smart_contract_address, connection);
     if result.is_ok() {
         return HttpResponse::Ok().body("Successfully deleted the CmcSymbol");
-    }
-    else {
+    } else {
         return HttpResponse::BadRequest().body("Failed to delete the CmcSymbol");
     }
 }
@@ -361,7 +354,10 @@ pub async fn get_cmc_symbols() -> impl Responder {
     let result = utils::select_all_cmc_symbols(connection);
     let mut ret = vec![];
     for i in result {
-        let ret_item = format!("Smart Contract Address: {}, Cmc Symbol: {}", i.smart_contract_address, i.cmc_symbol);
+        let ret_item = format!(
+            "Smart Contract Address: {}, Cmc Symbol: {}",
+            i.smart_contract_address, i.cmc_symbol
+        );
         ret.push(ret_item);
     }
     HttpResponse::Ok().body(serde_json::to_string(&ret).unwrap())
@@ -424,9 +420,6 @@ pub async fn get_volume(query: web::Query<GetVolumeQuery>) -> impl Responder {
     HttpResponse::Ok().body(serde_json::to_string(&result).unwrap())
 }
 
-
-
-
 // #[tokio::main]
 async fn main2() {
     dotenv::dotenv().ok();
@@ -486,18 +479,15 @@ async fn main() -> std::io::Result<()> {
     // let x = price_client::get_price("0x2260fac5e5542a773aa44fbcfedf7c193bc2c599".to_string()).await.unwrap();
     // log::warn!("Price: {:?}", x);
 
-
     // let x = price_client::get_price("JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN".to_string()).await.unwrap();
     // log::warn!("Price: {:?}", x);
 
-    let x = price_client::get_price("CefZxozhhxK88XPJoeWBczYSaBPd35tsKnziTH6Cpump".to_string()).await.unwrap();
+    let x = price_client::get_price("CefZxozhhxK88XPJoeWBczYSaBPd35tsKnziTH6Cpump".to_string())
+        .await
+        .unwrap();
     // let x = price_client::get_price("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v".to_string()).await.unwrap();
     // let x = price_client::get_price("Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB".to_string()).await.unwrap();
     log::warn!("price: {:?}", x);
-
-
-
-
 
     // let connection = &mut crate::utils::establish_connection();
     // let x = SolanaEthIntents{
@@ -550,9 +540,10 @@ async fn main() -> std::io::Result<()> {
     // utils::store_eth_event(x, connection);
     // utils::store_eth_event(x2, connection);
 
-
-
-    let port = std::env::var("PORT").unwrap_or("8080".to_string()).parse().unwrap();
+    let port = std::env::var("PORT")
+        .unwrap_or("8080".to_string())
+        .parse()
+        .unwrap();
 
     let address = std::env::var("ADDRESS").unwrap_or("0.0.0.0".to_string());
 
@@ -586,8 +577,6 @@ async fn main() -> std::io::Result<()> {
             tokio::time::sleep(std::time::Duration::from_secs(1)).await;
         }
     });
-
-
 
     // let handle0 = tokio::spawn(async {
     //     match ethereum_listening().await {
@@ -657,13 +646,15 @@ async fn main() -> std::io::Result<()> {
                     .allow_any_origin() // Allow requests from any origin
                     .allow_any_method() // Allow any HTTP method (GET, POST, etc.)
                     .allow_any_header() // Allow any header
-                    .max_age(3600),     // Cache the CORS preflight response for 1 hour
+                    .max_age(3600), // Cache the CORS preflight response for 1 hour
             )
             .service(web::resource("/api/domain/getintents").route(web::get().to(get_intents)))
             .service(web::resource("/api/domain/getstats").route(web::get().to(get_stats)))
             .service(web::resource("/api/domain/getvolume").route(web::get().to(get_volume)))
             .service(web::resource("/api/domain/getcmc").route(web::get().to(get_cmc_symbols)))
-            .service(web::resource("/api/domain/getintent/{search}").route(web::get().to(get_intent)))
+            .service(
+                web::resource("/api/domain/getintent/{search}").route(web::get().to(get_intent)),
+            )
             .service(web::resource("/api/domain/storecmc").route(web::post().to(store_cmc_symbol)))
             .service(web::resource("/api/domain/deletecmc").route(web::post().to(del_cmc_symbol)))
             .service(

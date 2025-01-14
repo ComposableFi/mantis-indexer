@@ -19,10 +19,13 @@ pub mod solana_chain {
     use serde_json::Value;
     use solana_client::nonblocking::rpc_client::RpcClient;
     use solana_client::rpc_config::{RpcSendTransactionConfig, RpcTransactionConfig};
+    use solana_sdk::commitment_config::CommitmentLevel;
     use solana_sdk::pubkey::Pubkey;
     use solana_sdk::signature::{Keypair, Signature, Signer};
     use solana_sdk::transaction::VersionedTransaction;
-    use solana_transaction_status::{EncodedConfirmedTransactionWithStatusMeta, EncodedTransaction, TransactionBinaryEncoding};
+    use solana_transaction_status::{
+        EncodedConfirmedTransactionWithStatusMeta, EncodedTransaction, TransactionBinaryEncoding,
+    };
     use spl_associated_token_account::get_associated_token_address;
     use std::env;
     use std::str::FromStr;
@@ -31,7 +34,6 @@ pub mod solana_chain {
     use std::thread;
     use std::thread::sleep;
     use std::time::{Duration, SystemTime, UNIX_EPOCH};
-    use solana_sdk::commitment_config::CommitmentLevel;
     use tokio_tungstenite::connect_async;
     use tokio_tungstenite::tungstenite::protocol::Message;
 
@@ -158,48 +160,67 @@ pub mod solana_chain {
         UserCancelIntent(bridge_escrow::instruction::UserCancelIntent),
     }
 
-    async fn query_and_parse_transactions(sig: &str, rpc_client: &RpcClient) -> Result<Vec<BridgeInstruction>> {
+    async fn query_and_parse_transactions(
+        sig: &str,
+        rpc_client: &RpcClient,
+    ) -> Result<Vec<BridgeInstruction>> {
         info!("Loading tx {sig}");
         let sig = Signature::from_str(sig)?;
-        let tx = rpc_client.get_transaction_with_config(&sig, RpcTransactionConfig {
-            encoding: Some(solana_transaction_status::UiTransactionEncoding::Base64),
-            commitment: Some(CommitmentConfig {
-                commitment: CommitmentLevel::Confirmed,
-            }),
-            max_supported_transaction_version: Some(0),
-        }).await?;
+        let tx = rpc_client
+            .get_transaction_with_config(
+                &sig,
+                RpcTransactionConfig {
+                    encoding: Some(solana_transaction_status::UiTransactionEncoding::Base64),
+                    commitment: Some(CommitmentConfig {
+                        commitment: CommitmentLevel::Confirmed,
+                    }),
+                    max_supported_transaction_version: Some(0),
+                },
+            )
+            .await?;
         let meta = tx.transaction.meta.as_ref().unwrap();
         if let Some(err) = &meta.err {
             info!("Transaction failed: {err:?}");
             return Ok(vec![]);
         }
-        let EncodedTransaction::Binary(data, TransactionBinaryEncoding::Base64) = tx.transaction.transaction else { unreachable!() };
+        let EncodedTransaction::Binary(data, TransactionBinaryEncoding::Base64) =
+            tx.transaction.transaction
+        else {
+            unreachable!()
+        };
         let decoded = base64::decode(data)?;
         let tx_decoded = bincode::deserialize::<VersionedTransaction>(&decoded)?;
         let account_keys = tx_decoded.message.static_account_keys();
 
-        let parsed_ixs = tx_decoded.message.instructions().iter().filter_map(|ix| {
-            let instruction_program_id = account_keys[ix.program_id_index as usize];
-            if instruction_program_id != bridge_escrow::ID {
-                return None
-            }
-
-            let mut ix_data: &[u8] = &ix.data;
-            let sighash: [u8; 8] = {
-                let mut sighash: [u8; 8] = [0; 8];
-                sighash.copy_from_slice(&ix_data[..8]);
-                ix_data = &ix_data[8..];
-                sighash
-            };
-            use anchor_lang::Discriminator;
-            match sighash {
-                bridge_escrow::instruction::UserCancelIntent::DISCRIMINATOR => {
-                    let result = bridge_escrow::instruction::UserCancelIntent::try_from_slice(ix_data).unwrap();
-                    Some(BridgeInstruction::UserCancelIntent(result))
+        let parsed_ixs = tx_decoded
+            .message
+            .instructions()
+            .iter()
+            .filter_map(|ix| {
+                let instruction_program_id = account_keys[ix.program_id_index as usize];
+                if instruction_program_id != bridge_escrow::ID {
+                    return None;
                 }
-                _ => None
-            }
-        }).collect();
+
+                let mut ix_data: &[u8] = &ix.data;
+                let sighash: [u8; 8] = {
+                    let mut sighash: [u8; 8] = [0; 8];
+                    sighash.copy_from_slice(&ix_data[..8]);
+                    ix_data = &ix_data[8..];
+                    sighash
+                };
+                use anchor_lang::Discriminator;
+                match sighash {
+                    bridge_escrow::instruction::UserCancelIntent::DISCRIMINATOR => {
+                        let result =
+                            bridge_escrow::instruction::UserCancelIntent::try_from_slice(ix_data)
+                                .unwrap();
+                        Some(BridgeInstruction::UserCancelIntent(result))
+                    }
+                    _ => None,
+                }
+            })
+            .collect();
         Ok(parsed_ixs)
     }
 
@@ -208,13 +229,18 @@ pub mod solana_chain {
         let auctioneer = "5zCZ3jk8EZnJyG7fhDqD6tmqiYTLZjik5HUpGMnHrZfC";
         let auctioneer_state = Pubkey::find_program_address(&[b"auctioneer"], &bridge_escrow::ID).0;
         let connection = &mut crate::utils::establish_connection();
-        let ws_url =
-            "wss://mainnet.helius-rpc.com/?api-key=66e40465-1f5b-4fb0-a84b-2175801a5ac4";
-        let http_url =
-            ws_url.replacen("wss://", "https://", 1).replacen("ws://", "http://", 1);
-        let rpc_client = RpcClient::new_with_timeouts_and_commitment(http_url, Duration::from_secs(15), CommitmentConfig {
-            commitment: CommitmentLevel::Processed,
-        }, Duration::from_secs(15));
+        let ws_url = "wss://mainnet.helius-rpc.com/?api-key=66e40465-1f5b-4fb0-a84b-2175801a5ac4";
+        let http_url = ws_url
+            .replacen("wss://", "https://", 1)
+            .replacen("ws://", "http://", 1);
+        let rpc_client = RpcClient::new_with_timeouts_and_commitment(
+            http_url,
+            Duration::from_secs(15),
+            CommitmentConfig {
+                commitment: CommitmentLevel::Processed,
+            },
+            Duration::from_secs(15),
+        );
         loop {
             info!("Listening for Solana events in loop");
             log::warn!("Connecting to Solana websocket at {}", ws_url);
@@ -248,20 +274,19 @@ pub mod solana_chain {
                         };
                         let parsed: Result<Value, _> = serde_json::from_str(&text);
                         let mut transaction_hash = text.to_string();
-                        if let Ok(parsed) = parsed{
+                        if let Ok(parsed) = parsed {
                             if let Some(signature) = parsed
-                            .get("params")
-                            .and_then(|params| params.get("result"))
-                            .and_then(|result| result.get("value"))
-                            .and_then(|value| value.get("signature"))
-                            .and_then(|sig| sig.as_str())
+                                .get("params")
+                                .and_then(|params| params.get("result"))
+                                .and_then(|result| result.get("value"))
+                                .and_then(|value| value.get("signature"))
+                                .and_then(|sig| sig.as_str())
                             {
                                 transaction_hash = signature.to_string();
-                            }
-                            else{
+                            } else {
                                 log::error!("Failed to get transaction signature");
                                 log::error!("Text: {}", text);
-                                continue
+                                continue;
                             }
                         } else {
                             log::error!("Failed to parse JSON");
@@ -272,31 +297,58 @@ pub mod solana_chain {
                         for log in logs.iter().rev() {
                             if log.contains("Program data:") && log.len() > 15 {
                                 let events = get_events_from_logs(vec![log.to_string()]);
-                                crate::utils::store_solana_events(events.0.into_iter().map(crate::utils::Event::Contract).collect(), connection, &transaction_hash).await;
+                                crate::utils::store_solana_events(
+                                    events
+                                        .0
+                                        .into_iter()
+                                        .map(crate::utils::Event::Contract)
+                                        .collect(),
+                                    connection,
+                                    &transaction_hash,
+                                )
+                                .await;
                             }
                         }
 
                         tokio::time::sleep(Duration::from_secs(5)).await;
-                        let mut instructions = match query_and_parse_transactions(&transaction_hash, &rpc_client).await {
-                            Ok(v) => {v}
+                        let mut instructions = match query_and_parse_transactions(
+                            &transaction_hash,
+                            &rpc_client,
+                        )
+                        .await
+                        {
+                            Ok(v) => v,
                             Err(e) => {
                                 error!("Failed to query and parse transactions: {}", e);
                                 continue;
                             }
                         };
-                        let parsed_events = instructions.into_iter().map(|ix| {
-                            match ix {
-                                BridgeInstruction::UserCancelIntent(ix) => {
-                                    let intent_id = ix.intent_id;
-                                    let tx_time = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs() as _; // TODO: use real tx time
-                                    crate::utils::Event::Parsed(crate::utils::ParsedEvent::OnCancelIntent(OnCancelIntentEvent {
-                                        intent_id,
-                                        tx_time,
-                                    }))
+                        let parsed_events = instructions
+                            .into_iter()
+                            .map(|ix| {
+                                match ix {
+                                    BridgeInstruction::UserCancelIntent(ix) => {
+                                        let intent_id = ix.intent_id;
+                                        let tx_time = SystemTime::now()
+                                            .duration_since(UNIX_EPOCH)
+                                            .unwrap()
+                                            .as_secs()
+                                            as _; // TODO: use real tx time
+                                        crate::utils::Event::Parsed(
+                                            crate::utils::ParsedEvent::OnCancelIntent(
+                                                OnCancelIntentEvent { intent_id, tx_time },
+                                            ),
+                                        )
+                                    }
                                 }
-                            }
-                        }).collect::<Vec<_>>();
-                        crate::utils::store_solana_events(parsed_events, connection, &transaction_hash).await;
+                            })
+                            .collect::<Vec<_>>();
+                        crate::utils::store_solana_events(
+                            parsed_events,
+                            connection,
+                            &transaction_hash,
+                        )
+                        .await;
                     }
                     Ok(Message::Close(_)) => {
                         info!("WebSocket connection closed");
@@ -321,7 +373,8 @@ pub mod solana_chain {
                 logs.iter()
                     .filter_map(|log| log.as_str().map(String::from))
                     .collect()
-            }).unwrap_or_default();
+            })
+            .unwrap_or_default();
         Ok(logs)
     }
 
@@ -360,9 +413,8 @@ pub mod solana_chain {
                 let decoded_event = base64::prelude::BASE64_STANDARD.decode(event);
                 if let Ok(decoded_event) = decoded_event {
                     let decoded_event: Result<bridge_escrow::events::Event, String> =
-                        borsh::BorshDeserialize::try_from_slice(&decoded_event).map_err(|e| {
-                            e.to_string()
-                        });
+                        borsh::BorshDeserialize::try_from_slice(&decoded_event)
+                            .map_err(|e| e.to_string());
                     if let Ok(decoded_event) = decoded_event {
                         return Some(decoded_event);
                     }

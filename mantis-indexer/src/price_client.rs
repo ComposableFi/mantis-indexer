@@ -1,6 +1,6 @@
-use std::collections::{HashMap, HashSet};
 use reqwest::{Client, Url};
-use serde::{Serialize, Deserialize};
+use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, HashSet};
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct PriceResult {
@@ -16,10 +16,9 @@ pub async fn get_price(smart_contract: String) -> Result<Option<PriceResult>, re
     let mut url = Url::parse("https://api.simplehash.com/api/v0/fungibles/assets").unwrap();
 
     //if it starts with 0x then it is eth
-    let smart_contract = if smart_contract.starts_with("0x"){
+    let smart_contract = if smart_contract.starts_with("0x") {
         format!("ethereum.{}", smart_contract)
-    }
-    else{
+    } else {
         format!("solana.{}", smart_contract)
     };
 
@@ -27,23 +26,35 @@ pub async fn get_price(smart_contract: String) -> Result<Option<PriceResult>, re
     query_params.insert("fungible_ids", smart_contract.clone());
     query_params.insert("include_prices", "1".to_string());
 
-
-    url.set_query(Some(&query_params.iter().map(|(k, v)| format!("{}={}", k, v)).collect::<Vec<_>>().join("&")));
+    url.set_query(Some(
+        &query_params
+            .iter()
+            .map(|(k, v)| format!("{}={}", k, v))
+            .collect::<Vec<_>>()
+            .join("&"),
+    ));
 
     let client = Client::new();
-    let resp = client.get(url)
+    let resp = client
+        .get(url)
         .header("X-API-KEY", api_key)
         .header("Accepts", "application/json")
-        .send().await.expect("Failed to send request")
-        .text().await?;
+        .send()
+        .await
+        .expect("Failed to send request")
+        .text()
+        .await?;
 
-	log::debug!("Response from coinmarketcap: {:?}", resp);
-	// log::warn!("Response from coinmarketcap: {:?}", resp);
+    log::debug!("Response from coinmarketcap: {:?}", resp);
+    // log::warn!("Response from coinmarketcap: {:?}", resp);
 
     let parsed: Result<SimplehashPriceResp, _> = serde_json::from_str(&resp);
 
     if parsed.is_err() {
-        log::warn!("Failed parsed response simplehash for address {}", smart_contract);
+        log::warn!(
+            "Failed parsed response simplehash for address {}",
+            smart_contract
+        );
         log::warn!("Response: {:?}", resp);
         return Ok(None);
     }
@@ -68,7 +79,6 @@ pub async fn get_price(smart_contract: String) -> Result<Option<PriceResult>, re
             log::warn!("Failed to calculate average for address {}", smart_contract);
             return Ok(None);
         }
-        
 
         // return Ok(Some((avg, parsed.decimals)));
         return Ok(Some(PriceResult {
@@ -82,11 +92,10 @@ pub async fn get_price(smart_contract: String) -> Result<Option<PriceResult>, re
         log::warn!("No prices for address {}", smart_contract);
     }
 
-
-    return Ok(None)
+    return Ok(None);
 }
 
-fn get_avg(prices: Vec<f64>, threshold: f64) -> Option::<f64> {
+fn get_avg(prices: Vec<f64>, threshold: f64) -> Option<f64> {
     let mean: f64 = prices.iter().sum::<f64>() / prices.len() as f64;
 
     let variance: f64 = prices
@@ -102,10 +111,10 @@ fn get_avg(prices: Vec<f64>, threshold: f64) -> Option::<f64> {
     //     .filter(|&price| (price - mean).abs() <= threshold * std_dev)
     //     .collect();
 
-    let new_v: Vec::<f64> = prices
-    .into_iter()
-    .filter(|&price| (price - mean).abs() <= mean)
-    .collect();
+    let new_v: Vec<f64> = prices
+        .into_iter()
+        .filter(|&price| (price - mean).abs() <= mean)
+        .collect();
 
     if new_v.is_empty() {
         return None;
@@ -125,17 +134,17 @@ fn get_avg(prices: Vec<f64>, threshold: f64) -> Option::<f64> {
 
  */
 
- #[derive(Serialize, Deserialize, Debug)]
-pub struct Prices{
+#[derive(Serialize, Deserialize, Debug)]
+pub struct Prices {
     pub marketplace_id: String,
     pub marketplace_name: String,
     pub value_usd_cents: u64,
     pub value_usd_string: String,
-    pub value_usd_string_high_precision: String
+    pub value_usd_string_high_precision: String,
 }
 
 #[derive(Serialize, Deserialize, Debug)]
-pub struct SimplehashPriceResp{
+pub struct SimplehashPriceResp {
     pub decimals: u64,
     pub prices: Vec<Prices>,
     pub symbol: String,

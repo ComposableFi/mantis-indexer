@@ -1,11 +1,15 @@
 use std::{env, rc::Rc, str::FromStr};
 
-use solana_sdk::{bs58, signature::{read_keypair_file, Keypair}};
 use alloy_primitives::{Log, B256};
+use solana_sdk::{
+    bs58,
+    signature::{read_keypair_file, Keypair},
+};
 
 #[test]
-pub fn test_hex(){
-    B256::from_str("0xbbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287").expect("should");
+pub fn test_hex() {
+    B256::from_str("0xbbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287")
+        .expect("should");
 }
 
 // use crate::{chains::solana_cancel_intent::user_cancel_intent, ethereum::ethereum_chain::ethereum_cancel_intent, ESCROW_SC_ETHEREUM};
@@ -36,10 +40,10 @@ pub fn test_hex(){
 //     let intend_id = "11".to_string();
 //     let account = vec![];
 
-//     ethereum_cancel_intent(&rpc_url, 
-//         &private_key, 
-//         ESCROW_SC_ETHEREUM, 
-//         &intend_id, 
+//     ethereum_cancel_intent(&rpc_url,
+//         &private_key,
+//         ESCROW_SC_ETHEREUM,
+//         &intend_id,
 //         true,
 //         account).await.expect("Failed to cancel intent");
 // }
