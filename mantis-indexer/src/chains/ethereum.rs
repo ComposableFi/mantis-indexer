@@ -180,11 +180,7 @@ pub mod ethereum_chain {
         let str_accounts = accounts.clone().join(", ");
 
         // Store the intent and send the transaction
-        let contract = contract.user_cancel_intent(
-            intent_id.to_string(),
-            single_domain,
-            accounts,
-        );
+        let contract = contract.user_cancel_intent(intent_id.to_string(), single_domain, accounts);
 
         info!("cancel: {intent_id}, {single_domain}, {str_accounts}");
 
@@ -237,8 +233,7 @@ pub mod ethereum_chain {
     use futures::stream::StreamExt;
     use log::{error, info};
 
-    pub async fn ethereum_listening(
-    ) -> Result<(), String> {
+    pub async fn ethereum_listening() -> Result<(), String> {
         info!("Starting Ethereum listener");
         let connection = &mut crate::utils::establish_connection();
         let rpc_url = env::var("ETHEREUM_RPC")
@@ -255,7 +250,9 @@ pub mod ethereum_chain {
             .await
             .map_err(|e| format!("Failed to subscribe to blocks: {}", e))?;
 
-        let provider = Provider::<Http>::try_from(env::var("ETHEREUM_RPC").expect("ETHEREUM_RPC must be set")).unwrap();
+        let provider =
+            Provider::<Http>::try_from(env::var("ETHEREUM_RPC").expect("ETHEREUM_RPC must be set"))
+                .unwrap();
         let client = Arc::new(provider);
 
         while let Some(block) = stream.next().await {
@@ -264,19 +261,34 @@ pub mod ethereum_chain {
                 filter.topics = [
                     Some(ValueOrArray::Array(vec![
                         Some(
-                            hex!("bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287").into(),
+                            hex!(
+                                "bbb1eab7a637e53a5470d2cf2921ff7b00ed49cca1d5ee21bea32074e0a58287"
+                            )
+                            .into(),
                         ),
                         Some(
-                            hex!("fd13724b7777811248500abdeb67b68ca991ee30231bab21126eb5eba390a93c").into(),
+                            hex!(
+                                "fd13724b7777811248500abdeb67b68ca991ee30231bab21126eb5eba390a93c"
+                            )
+                            .into(),
                         ),
                         Some(
-                            hex!("7d56367b8da0168084b65de64e783686a3a2548a35e771284b5fce7a83e94a61").into(),
+                            hex!(
+                                "7d56367b8da0168084b65de64e783686a3a2548a35e771284b5fce7a83e94a61"
+                            )
+                            .into(),
                         ),
                         Some(
-                            hex!("69c400fdb055bc268056963cf3efc35481c65b0e50e39407d150445360cae82d").into(),
+                            hex!(
+                                "69c400fdb055bc268056963cf3efc35481c65b0e50e39407d150445360cae82d"
+                            )
+                            .into(),
                         ),
                         Some(
-                            hex!("b79edb1ec94e22231f70dbcaea4d2a07653a451ed3acd092a3a52f728466538e").into(),
+                            hex!(
+                                "b79edb1ec94e22231f70dbcaea4d2a07653a451ed3acd092a3a52f728466538e"
+                            )
+                            .into(),
                         ),
                     ])),
                     None,
@@ -293,21 +305,27 @@ pub mod ethereum_chain {
                             let tx_hash = log.transaction_hash.unwrap();
 
                             if let Some(topic) = topics.get(0) {
-
-                                fn fetch_event<T: SolEvent>(topic: &H256, data: String, topic_str: &str, from_str: &str) -> Result<Option<T>, String> {
+                                fn fetch_event<T: SolEvent>(
+                                    topic: &H256,
+                                    data: String,
+                                    topic_str: &str,
+                                    from_str: &str,
+                                ) -> Result<Option<T>, String> {
                                     info!("topic: {:?}", topic);
-                                    if topic != &H256::from_str(
-                                        topic_str,
-                                    ).map_err(|e| format!("Failed to parse H256: {}", e))?{
+                                    if topic
+                                        != &H256::from_str(topic_str)
+                                            .map_err(|e| format!("Failed to parse H256: {}", e))?
+                                    {
                                         return Ok(None);
                                     }
-                                    let log = Log::new(vec![
-                                        B256::from_str(from_str).unwrap()
-                                     ],
-                                        hex::decode(data).unwrap().into()
-                                     ).unwrap();
-                                    let event = T::decode_log_object(&log, true)
-                                        .map_err(|e| format!("Failed to decode log object: {}", e))?;
+                                    let log = Log::new(
+                                        vec![B256::from_str(from_str).unwrap()],
+                                        hex::decode(data).unwrap().into(),
+                                    )
+                                    .unwrap();
+                                    let event = T::decode_log_object(&log, true).map_err(|e| {
+                                        format!("Failed to decode log object: {}", e)
+                                    })?;
                                     Ok(Some(event))
                                 }
 
@@ -386,7 +404,6 @@ pub mod ethereum_chain {
                                     }
                                 }
 
-
                                 // let funds_escrowed = fetch_event::<FundsEscrowed>(&topic, data.clone(), FUNDS_ESCROWED)?;
                                 // if let Some(funds_escrowed) = funds_escrowed{
                                 //     let intent_id = U256::from_dec_str(&funds_escrowed.intentId.to_string()).unwrap();
@@ -439,11 +456,17 @@ pub mod ethereum_chain {
                                 // }
 
                                 let cross_chain_msg_solver = fetch_event::<CrossChainMsgSolver>(&topic, data.clone(), "b79edb1ec94e22231f70dbcaea4d2a07653a451ed3acd092a3a52f728466538e", "0xb79edb1ec94e22231f70dbcaea4d2a07653a451ed3acd092a3a52f728466538e")?;
-                                if let Some(cross_chain_msg_solver) = cross_chain_msg_solver{
+                                if let Some(cross_chain_msg_solver) = cross_chain_msg_solver {
                                     let intent_id = cross_chain_msg_solver.intentId;
-                                    log::warn!("Storing cross chain msg solver event : {:?}", intent_id);
+                                    log::warn!(
+                                        "Storing cross chain msg solver event : {:?}",
+                                        intent_id
+                                    );
                                     //store into db
-                                    let amount = U256::from_dec_str(&cross_chain_msg_solver.amount.to_string()).unwrap();
+                                    let amount = U256::from_dec_str(
+                                        &cross_chain_msg_solver.amount.to_string(),
+                                    )
+                                    .unwrap();
                                     let amount = amount.as_u64();
                                     //to u64
                                     store_eth_event_cross_chain_msg_solver(
@@ -452,9 +475,12 @@ pub mod ethereum_chain {
                                         cross_chain_msg_solver.token,
                                         cross_chain_msg_solver.user.to_string(),
                                         amount as i64,
-                                        connection
+                                        connection,
                                     );
-                                    log::warn!("Stored cross chain msg solver event : {:?}", intent_id);
+                                    log::warn!(
+                                        "Stored cross chain msg solver event : {:?}",
+                                        intent_id
+                                    );
                                     continue;
                                 }
 
@@ -468,27 +494,31 @@ pub mod ethereum_chain {
                                 // }
 
                                 let update_intent = fetch_event::<UpdateIntent>(&topic, data.clone(), "69c400fdb055bc268056963cf3efc35481c65b0e50e39407d150445360cae82d", "0x69c400fdb055bc268056963cf3efc35481c65b0e50e39407d150445360cae82d")?;
-                                if let Some(update_intent) = update_intent{
-                                    let intent_id = U256::from_dec_str(&update_intent.intentId.to_string()).unwrap();
+                                if let Some(update_intent) = update_intent {
+                                    let intent_id =
+                                        U256::from_dec_str(&update_intent.intentId.to_string())
+                                            .unwrap();
                                     let intent = get_intent_info(client.clone(), intent_id).await;
-                                    update_eth_event(update_intent.intentId.to_string(),
-                                    intent.src_user.clone().to_string(),
+                                    update_eth_event(
+                                        update_intent.intentId.to_string(),
+                                        intent.src_user.clone().to_string(),
                                         intent.dst_user.clone(),
                                         intent.token_in.clone().to_string(),
                                         intent.amount_in.as_u64() as i64,
                                         intent.token_out.clone(),
                                         intent.amount_out.as_u64() as i64,
                                         intent.dst_user,
-                                        connection
+                                        connection,
                                     );
                                     continue;
                                 }
 
                                 let send_funds_to_user_event = fetch_event::<SendFundsToUserEvent>(&topic, data.clone(), "fd13724b7777811248500abdeb67b68ca991ee30231bab21126eb5eba390a93c", "0xfd13724b7777811248500abdeb67b68ca991ee30231bab21126eb5eba390a93c")?;
-                                if let Some(send_funds_to_user_event) = send_funds_to_user_event{
-                                    update_eth_event_send_funds_to_user_event(send_funds_to_user_event.intent_id.to_string(),
-                                    send_funds_to_user_event.winnerSolver.clone().to_string(),
-                                    connection
+                                if let Some(send_funds_to_user_event) = send_funds_to_user_event {
+                                    update_eth_event_send_funds_to_user_event(
+                                        send_funds_to_user_event.intent_id.to_string(),
+                                        send_funds_to_user_event.winnerSolver.clone().to_string(),
+                                        connection,
                                     );
                                     continue;
                                 }
@@ -518,11 +548,24 @@ pub mod ethereum_chain {
         Ok(())
     }
 
-async fn get_intent_info(client: Arc<Provider<Http>>, intent_id: U256) -> IntentInfo {
+    async fn get_intent_info(client: Arc<Provider<Http>>, intent_id: U256) -> IntentInfo {
         let contract_address = ESCROW_SC_ETHEREUM.parse::<Address>().unwrap();
         let contract = Escrow::new(contract_address, client.clone());
 
-        let (token_in, amount_in, src_user, token_out, amount_out, dst_user, _winner_solver, timeout) = contract.get_intent_info(intent_id.into()).call().await.unwrap();
+        let (
+            token_in,
+            amount_in,
+            src_user,
+            token_out,
+            amount_out,
+            dst_user,
+            _winner_solver,
+            timeout,
+        ) = contract
+            .get_intent_info(intent_id.into())
+            .call()
+            .await
+            .unwrap();
 
         IntentInfo {
             token_in,
@@ -535,16 +578,48 @@ async fn get_intent_info(client: Arc<Provider<Http>>, intent_id: U256) -> Intent
         }
     }
 
-    async fn get_intent_info_by_block_number(client: Arc<Provider<Http>>, intent_id: U256, block: u64) -> IntentInfo {
+    async fn get_intent_info_by_block_number(
+        client: Arc<Provider<Http>>,
+        intent_id: U256,
+        block: u64,
+    ) -> IntentInfo {
         let contract_address = ESCROW_SC_ETHEREUM.parse::<Address>().unwrap();
         let contract = Escrow::new(contract_address, client.clone());
 
         let block_number = BlockNumber::Number(block.into());
-        let (token_in, amount_in, src_user, token_out, amount_out, dst_user, _winner_solver, timeout) = contract.get_intent_info(intent_id.into()).block(block_number).call().await.unwrap();
+        let (
+            token_in,
+            amount_in,
+            src_user,
+            token_out,
+            amount_out,
+            dst_user,
+            _winner_solver,
+            timeout,
+        ) = contract
+            .get_intent_info(intent_id.into())
+            .block(block_number)
+            .call()
+            .await
+            .unwrap();
 
-        if  amount_in.as_u64() == 0{
+        if amount_in.as_u64() == 0 {
             let block_number = BlockNumber::Number((block + 1).into());
-            let (token_in, amount_in, src_user, token_out, amount_out, dst_user, _winner_solver, timeout) = contract.get_intent_info(intent_id.into()).block(block_number).call().await.unwrap();
+            let (
+                token_in,
+                amount_in,
+                src_user,
+                token_out,
+                amount_out,
+                dst_user,
+                _winner_solver,
+                timeout,
+            ) = contract
+                .get_intent_info(intent_id.into())
+                .block(block_number)
+                .call()
+                .await
+                .unwrap();
             return IntentInfo {
                 token_in,
                 amount_in,
@@ -555,7 +630,6 @@ async fn get_intent_info(client: Arc<Provider<Http>>, intent_id: U256) -> Intent
                 timeout,
             };
         }
-
 
         IntentInfo {
             token_in,
@@ -568,5 +642,3 @@ async fn get_intent_info(client: Arc<Provider<Http>>, intent_id: U256) -> Intent
         }
     }
 }
-
-

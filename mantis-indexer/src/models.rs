@@ -21,7 +21,7 @@ pub struct IntentStoreSolanaEvents {
 #[derive(Insertable, Debug)]
 #[diesel(table_name = crate::schema::update_auction_data_solana_events)]
 #[diesel(check_for_backend(diesel::pg::Pg))]
-pub struct UpdateAuctionDataSolanaEvents{
+pub struct UpdateAuctionDataSolanaEvents {
     pub intent_id: String,
     pub amount_out: String,
     pub winner_solver: String,
@@ -31,7 +31,7 @@ pub struct UpdateAuctionDataSolanaEvents{
 #[derive(Insertable, Debug)]
 #[diesel(table_name = crate::schema::send_funds_to_user_solana_events)]
 #[diesel(check_for_backend(diesel::pg::Pg))]
-pub struct SendFundsToUserSolanaEvents{
+pub struct SendFundsToUserSolanaEvents {
     pub intent_id: String,
     pub user_in: String,
     pub user_out: String,
@@ -49,13 +49,12 @@ pub struct SendFundsToUserSolanaEvents{
 #[derive(Insertable, Debug)]
 #[diesel(table_name = crate::schema::on_timeout_solana_events)]
 #[diesel(check_for_backend(diesel::pg::Pg))]
-pub struct OnTimeoutSolanaEvents{
+pub struct OnTimeoutSolanaEvents {
     pub intent_id: String,
     pub token_mint: String,
     pub amount: i64,
     pub transaction_hash: String,
 }
-
 
 #[derive(Insertable, Debug)]
 #[diesel(table_name = crate::schema::solana_ethereum_intents)]
@@ -97,10 +96,10 @@ pub struct SelectSolanaEthIntents {
     pub user_in: String,
     pub user_out: String,
     pub token_in: String,
-    
+
     pub amount_in: i64,
     pub token_out: String,
-    
+
     pub amount_out: i64,
     pub winner_solver: String,
     pub creation_timestamp_in_sec: i64,
@@ -125,7 +124,7 @@ pub struct SelectSolanaEthIntents {
 #[derive(Insertable, Debug)]
 #[diesel(table_name = crate::schema::cmc_symbols)]
 #[diesel(check_for_backend(diesel::pg::Pg))]
-pub struct CmcSymbols { 
+pub struct CmcSymbols {
     pub smart_contract_address: String,
     pub cmc_symbol: String,
 }
@@ -133,7 +132,7 @@ pub struct CmcSymbols {
 #[derive(Queryable, Selectable, Debug)]
 #[diesel(table_name = crate::schema::cmc_symbols)]
 #[diesel(check_for_backend(diesel::pg::Pg))]
-pub struct SelectableCmcSymbols { 
+pub struct SelectableCmcSymbols {
     pub id: i32,
     pub smart_contract_address: String,
     pub cmc_symbol: String,
