@@ -174,6 +174,7 @@ pub fn get_cmc_symbol_by_smart_contract_address(
 pub fn get_eth_solana_intents(
     search_params: String,
     period_params: PeriodEnum,
+    period: Option<std::time::Duration>,
     timeout_period: Option<std::time::Duration>,
     chain_search_params: ChainSearchEnum,
     limit_params: u32,
@@ -221,6 +222,13 @@ pub fn get_eth_solana_intents(
     // Add is_cancelled filter if provided
     if let Some(cancelled) = is_cancelled_param {
         query = query.filter(is_cancelled.eq(cancelled));
+    }
+
+    if let Some(period) = period {
+        let now = chrono::Utc::now();
+        let since = now - period;
+
+        query = query.filter(solved_timestamp_in_sec.gt(since.timestamp()));
     }
 
     // Add timeout-related filters if is_timedout is provided

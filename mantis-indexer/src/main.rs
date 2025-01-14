@@ -129,10 +129,12 @@ pub async fn get_intents(query: web::Query<GetIntentsQuery>,
 
     let period_enum = period.into();
     let timeout_period = query_params.timeout_period_seconds.map(Duration::from_secs);
+    let period_seconds = query_params.period_seconds.map(Duration::from_secs);
     use crate::models::SelectSolanaEthIntents;
     let result: (Vec<SelectSolanaEthIntents>, i64) = utils::get_eth_solana_intents(
         search,
         period_enum,
+        period_seconds,
         timeout_period,
         chain.into(),
         limit,
