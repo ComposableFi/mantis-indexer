@@ -255,7 +255,7 @@ pub mod solana_chain {
                 "method": "logsSubscribe",
                 "params": [
                     { "mentions": [bridge_escrow::ID.to_string()] },
-                    { "commitment": "confirmed" }
+                    { "commitment": "processed" }
                 ]
             });
 
