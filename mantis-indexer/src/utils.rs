@@ -438,6 +438,9 @@ pub struct StatsPoints {
 
     pub total_fee_points: Vec<f64>,
 
+    pub min_timestamp: i64,
+    pub current_timestamp_in_sec: i64,
+
 }
 
 use lazy_static::lazy_static;
@@ -608,8 +611,10 @@ pub async fn stats_points(
     }
 
     let min_timestamp: i64 = intents.iter()
+    .filter(|intent| intent.creation_timestamp_in_sec > 0) // Filter out invalid timestamps
     .map(|intent| intent.creation_timestamp_in_sec)
-    .min().unwrap();
+    .min()
+    .unwrap_or_default(); 
     let current_timestamp_in_sec = chrono::Utc::now().timestamp();
 
     let diff = current_timestamp_in_sec - min_timestamp;
@@ -650,7 +655,9 @@ pub async fn stats_points(
         total_volume_points,
         total_in_points,
         total_out_points,
-        total_fee_points
+        total_fee_points,
+        min_timestamp,
+        current_timestamp_in_sec,
     }
 
 }
