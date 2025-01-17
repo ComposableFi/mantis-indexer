@@ -427,6 +427,8 @@ pub struct Stats {
     pub total_out: f64,
     pub top_assets: HashMap<String, f64>,
     pub top_solvers: HashMap<String, f64>,
+    // 0.1% fee from total in
+    pub total_fees: f64,
 }
 
 #[derive(Serialize, Deserialize, Debug, utoipa::ToSchema, Default)]
@@ -587,6 +589,7 @@ pub async fn stats(
         total_out,
         top_assets,
         top_solvers,
+        total_fees: total_in * 0.001,
     }
 }
 
