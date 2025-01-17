@@ -435,6 +435,9 @@ pub struct StatsPoints {
     pub total_volume_points: Vec<f64>,
     pub total_in_points: Vec<f64>,
     pub total_out_points: Vec<f64>,
+
+    pub total_fee_points: Vec<f64>,
+
 }
 
 use lazy_static::lazy_static;
@@ -617,6 +620,7 @@ pub async fn stats_points(
     let mut total_volume_points = vec![];
     let mut total_in_points = vec![];
     let mut total_out_points = vec![];
+    let mut total_fee_points = vec![];
 
     for i in 1..=12{
         let start = min_timestamp + (i-1) * time_interval;
@@ -635,6 +639,10 @@ pub async fn stats_points(
         total_volume_points.push(total_volume);
         total_in_points.push(total_in);
         total_out_points.push(total_out);
+
+        //get 0.1% fee from total in
+        let total_fee = total_in * 0.001;
+        total_fee_points.push(total_fee);
     }
 
     StatsPoints{
@@ -642,6 +650,7 @@ pub async fn stats_points(
         total_volume_points,
         total_in_points,
         total_out_points,
+        total_fee_points
     }
 
 }
