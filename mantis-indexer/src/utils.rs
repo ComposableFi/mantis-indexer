@@ -21,7 +21,7 @@ pub fn establish_connection() -> PgConnection {
         .unwrap_or_else(|_| panic!("Error connecting to {}", database_url))
 }
 
-#[derive(PartialEq, Eq, Debug, Serialize, Deserialize, utoipa::ToSchema)]
+#[derive(PartialEq, Eq, Debug, Serialize, Deserialize, utoipa::ToSchema, Clone)]
 pub enum PeriodEnum {
     All,
     OneDay,
@@ -417,7 +417,7 @@ pub fn get_intents_for_dashboard(
     return result;
 }
 
-#[derive(Serialize, Deserialize, Debug, utoipa::ToSchema)]
+#[derive(Serialize, Deserialize, Debug, utoipa::ToSchema, Default)]
 pub struct Stats {
     pub trades: u32,
     pub unique_addresses: u32,
@@ -427,6 +427,14 @@ pub struct Stats {
     pub total_out: f64,
     pub top_assets: HashMap<String, f64>,
     pub top_solvers: HashMap<String, f64>,
+}
+
+#[derive(Serialize, Deserialize, Debug, utoipa::ToSchema, Default)]
+pub struct StatsPoints {
+    pub trades_points: Vec<u32>,
+    pub total_volume_points: Vec<f64>,
+    pub total_in_points: Vec<f64>,
+    pub total_out_points: Vec<f64>,
 }
 
 use lazy_static::lazy_static;
@@ -574,6 +582,266 @@ pub async fn stats(
         top_assets,
         top_solvers,
     }
+}
+
+
+pub async fn stats_points(
+    period_params: PeriodEnum,
+    chain_search_params: ChainSearchEnum,
+    solved_only: bool,
+    connection: &mut PgConnection,
+) -> StatsPoints {
+    let intents: Vec<SelectSolanaEthIntents> = get_intents_for_dashboard(
+        chrono::Utc::now().timestamp(),
+        period_params.clone(),
+        chain_search_params,
+        solved_only,
+        connection,
+    );
+    let trades_points = intents.len();
+
+    if intents.len() == 0{
+        return StatsPoints::default();
+    }
+
+    let min_timestamp: i64 = intents.iter()
+    .map(|intent| intent.creation_timestamp_in_sec)
+    .min().unwrap();
+    let current_timestamp_in_sec = chrono::Utc::now().timestamp();
+
+    let diff = current_timestamp_in_sec - min_timestamp;
+
+    let time_interval = diff / 12;
+
+    let mut trades_points = vec![];
+    let mut total_volume_points = vec![];
+    let mut total_in_points = vec![];
+    let mut total_out_points = vec![];
+
+    for i in 1..=12{
+        let start = min_timestamp + (i-1) * time_interval;
+        let end = min_timestamp + i * time_interval;
+        let this_intents = intents.iter().filter(|intent| {
+            intent.creation_timestamp_in_sec >= start && intent.creation_timestamp_in_sec < end
+        }).collect::<Vec<_>>();
+        trades_points.push(this_intents.len() as u32);
+
+        let mut total_volume: f64 = 0.0;
+        let mut total_in: f64 = 0.0;
+        let mut total_out: f64 = 0.0;
+        let mut top_assets = HashMap::new();
+        let mut top_solvers = HashMap::new();
+        let cross_chain_volume = get_intents_data_ref(this_intents, &mut total_volume, &mut total_in, &mut total_out, &mut top_assets, &mut top_solvers).await;
+        total_volume_points.push(total_volume);
+        total_in_points.push(total_in);
+        total_out_points.push(total_out);
+    }
+
+    StatsPoints{
+        trades_points,
+        total_volume_points,
+        total_in_points,
+        total_out_points,
+    }
+
+}
+
+async fn get_intents_data(intents: Vec<SelectSolanaEthIntents>, total_volume: &mut f64, total_in: &mut f64, total_out: &mut f64, top_assets: &mut HashMap<String, f64>, top_solvers: &mut HashMap<String, f64>) -> f64 {
+    let mut token_price = TOKEN_PRICE.lock().await;
+    //let unique token in and token out
+    for i in intents.iter() {
+        if token_price.get(&i.token_in).is_none() {
+            let price = crate::price_client::get_price(i.token_in.clone())
+                .await
+                .unwrap_or(None);
+            info!("Price for token_in: {:?}", price);
+            token_price.insert(i.token_in.clone(), price);
+        }
+        if token_price.get(&i.token_out).is_none() {
+            let price = crate::price_client::get_price(i.token_out.clone())
+                .await
+                .unwrap_or(None);
+            info!("Price for token_in: {:?}", price);
+            token_price.insert(i.token_out.clone(), price);
+        }
+    }
+
+    let mut cross_chain_volume: f64 = 0.0;
+    for i in intents {
+        //token in
+        let token_in_price = token_price.get(&i.token_in).unwrap_or(&None);
+        if token_in_price.is_none() {
+            continue;
+        }
+        let mut token_in_price = token_in_price.clone().unwrap();
+        if let Some(token_in_price_db) = i.price_token_in {
+            if i.token_in == "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN"
+                && i.creation_timestamp_in_sec < 1733744836
+            {
+                //use that just fetched from service.
+            } else if i.token_out == "8AS9yeGsAwvTs9gCDKMmB2MgX8NiSvv4uppH61yqpump"
+                && i.creation_timestamp_in_sec < 1734185385
+            {
+                //use that just fetched from service.
+            } else if i.token_out == "CefZxozhhxK88XPJoeWBczYSaBPd35tsKnziTH6Cpump"
+                && i.creation_timestamp_in_sec < 1735822921
+            {
+                //use that just fetched from service.
+            } else {
+                token_in_price.price = token_in_price_db;
+            }
+        }
+
+        //token out
+        let token_out_price = token_price.get(&i.token_out).unwrap_or(&None);
+        if token_out_price.is_none() {
+            continue;
+        }
+        let mut token_out_price = token_out_price.clone().unwrap();
+        if let Some(token_out_price_db) = i.price_token_out {
+            if i.token_out == "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN"
+                && i.creation_timestamp_in_sec < 1733744836
+            {
+                //use that just fetched from service.
+            } else if i.token_out == "8AS9yeGsAwvTs9gCDKMmB2MgX8NiSvv4uppH61yqpump"
+                && i.creation_timestamp_in_sec < 1734185385
+            {
+                //use that just fetched from service.
+            } else if i.token_out == "CefZxozhhxK88XPJoeWBczYSaBPd35tsKnziTH6Cpump"
+                && i.creation_timestamp_in_sec < 1735822921
+            {
+                //use that just fetched from service.
+            } else {
+                token_out_price.price = token_out_price_db;
+            }
+        }
+
+        // decimals 10 means 10^10
+        let am_in = i.amount_in as f64 / 10_f64.powi(token_in_price.decimals as i32);
+        let volume_in = am_in as f64 * token_in_price.price;
+        *total_in += volume_in;
+
+        let am_out = i.amount_out as f64 / 10_f64.powi(token_out_price.decimals as i32);
+        let volume_out = am_out as f64 * token_out_price.price;
+        *total_out += volume_out;
+
+        *total_volume += volume_in + volume_out;
+
+        let top_in = top_assets.entry(i.token_in.clone()).or_insert(0.0);
+        *top_in += volume_in;
+
+        let top_out = top_assets.entry(i.token_out.clone()).or_insert(0.0);
+        *top_out += volume_out;
+
+        if !i.single_domain {
+            cross_chain_volume += volume_in + volume_out;
+        }
+
+        if !i.winner_solver.is_empty() {
+            let top_solver = top_solvers.entry(i.winner_solver.clone()).or_insert(0.0);
+            *top_solver += volume_in + volume_out;
+        }
+    }
+    cross_chain_volume
+}
+
+async fn get_intents_data_ref(intents: Vec<&SelectSolanaEthIntents>, total_volume: &mut f64, total_in: &mut f64, total_out: &mut f64, top_assets: &mut HashMap<String, f64>, top_solvers: &mut HashMap<String, f64>) -> f64 {
+    let mut token_price = TOKEN_PRICE.lock().await;
+    //let unique token in and token out
+    for i in intents.iter() {
+        if token_price.get(&i.token_in).is_none() {
+            let price = crate::price_client::get_price(i.token_in.clone())
+                .await
+                .unwrap_or(None);
+            info!("Price for token_in: {:?}", price);
+            token_price.insert(i.token_in.clone(), price);
+        }
+        if token_price.get(&i.token_out).is_none() {
+            let price = crate::price_client::get_price(i.token_out.clone())
+                .await
+                .unwrap_or(None);
+            info!("Price for token_in: {:?}", price);
+            token_price.insert(i.token_out.clone(), price);
+        }
+    }
+
+    let mut cross_chain_volume: f64 = 0.0;
+    for i in intents {
+        //token in
+        let token_in_price = token_price.get(&i.token_in).unwrap_or(&None);
+        if token_in_price.is_none() {
+            continue;
+        }
+        let mut token_in_price = token_in_price.clone().unwrap();
+        if let Some(token_in_price_db) = i.price_token_in {
+            if i.token_in == "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN"
+                && i.creation_timestamp_in_sec < 1733744836
+            {
+                //use that just fetched from service.
+            } else if i.token_out == "8AS9yeGsAwvTs9gCDKMmB2MgX8NiSvv4uppH61yqpump"
+                && i.creation_timestamp_in_sec < 1734185385
+            {
+                //use that just fetched from service.
+            } else if i.token_out == "CefZxozhhxK88XPJoeWBczYSaBPd35tsKnziTH6Cpump"
+                && i.creation_timestamp_in_sec < 1735822921
+            {
+                //use that just fetched from service.
+            } else {
+                token_in_price.price = token_in_price_db;
+            }
+        }
+
+        //token out
+        let token_out_price = token_price.get(&i.token_out).unwrap_or(&None);
+        if token_out_price.is_none() {
+            continue;
+        }
+        let mut token_out_price = token_out_price.clone().unwrap();
+        if let Some(token_out_price_db) = i.price_token_out {
+            if i.token_out == "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN"
+                && i.creation_timestamp_in_sec < 1733744836
+            {
+                //use that just fetched from service.
+            } else if i.token_out == "8AS9yeGsAwvTs9gCDKMmB2MgX8NiSvv4uppH61yqpump"
+                && i.creation_timestamp_in_sec < 1734185385
+            {
+                //use that just fetched from service.
+            } else if i.token_out == "CefZxozhhxK88XPJoeWBczYSaBPd35tsKnziTH6Cpump"
+                && i.creation_timestamp_in_sec < 1735822921
+            {
+                //use that just fetched from service.
+            } else {
+                token_out_price.price = token_out_price_db;
+            }
+        }
+
+        // decimals 10 means 10^10
+        let am_in = i.amount_in as f64 / 10_f64.powi(token_in_price.decimals as i32);
+        let volume_in = am_in as f64 * token_in_price.price;
+        *total_in += volume_in;
+
+        let am_out = i.amount_out as f64 / 10_f64.powi(token_out_price.decimals as i32);
+        let volume_out = am_out as f64 * token_out_price.price;
+        *total_out += volume_out;
+
+        *total_volume += volume_in + volume_out;
+
+        let top_in = top_assets.entry(i.token_in.clone()).or_insert(0.0);
+        *top_in += volume_in;
+
+        let top_out = top_assets.entry(i.token_out.clone()).or_insert(0.0);
+        *top_out += volume_out;
+
+        if !i.single_domain {
+            cross_chain_volume += volume_in + volume_out;
+        }
+
+        if !i.winner_solver.is_empty() {
+            let top_solver = top_solvers.entry(i.winner_solver.clone()).or_insert(0.0);
+            *top_solver += volume_in + volume_out;
+        }
+    }
+    cross_chain_volume
 }
 
 #[derive(Serialize, Deserialize, Debug, utoipa::ToSchema)]
