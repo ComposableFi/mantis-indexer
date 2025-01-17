@@ -389,6 +389,30 @@ pub async fn get_stats(query: web::Query<GetStatsQuery>) -> impl Responder {
 
 #[utoipa::path(
     get,
+    path = "/api/domain/getpoints",
+    params(
+        ("period" = u8, Query, description = "Period filter, 0 = All, 1 = Today, 2 = Last 7 days, 3 = Last 30 days"),
+        ("chain" = u8, Query, description = "Chain filter, 0 = All, 1 = Ethereum, 2 = Solana"),
+        ("solved_only" = bool, Query, description = "Only return solved intents, default false")
+    ),
+    responses(
+        (status = 200, description = "Successfully retrieved the stats", body = String),
+        (status = 400, description = "Invalid request parameters")
+    )
+)]
+pub async fn get_points(query: web::Query<GetStatsQuery>) -> impl Responder {
+    let connection = &mut crate::utils::establish_connection();
+    let query_params = query.into_inner();
+    let period = query_params.period.unwrap_or(0); // Default period if not provided
+    let chain = query_params.chain.unwrap_or(0); // Default chain if not provided
+    let solved_only = query_params.solved_only.unwrap_or(false); // Default chain if not provided
+
+    let result = utils::stats_points(period.into(), chain.into(), solved_only, connection).await;
+    HttpResponse::Ok().body(serde_json::to_string(&result).unwrap())
+}
+
+#[utoipa::path(
+    get,
     path = "/api/domain/getvolume",
     params(
         ("timestamp" = u64, Query, description = "Rightmost timestamp to consired and filter"),
@@ -623,13 +647,15 @@ async fn main() -> std::io::Result<()> {
             store_cmc_symbol,
             del_cmc_symbol,
             get_cmc_symbols,
-            get_stats
+            get_stats,
+            get_points
         ),
         components(
             schemas(IntentResp),
             schemas(Intent),
             schemas(CmcSymbolsStoreParams),
             schemas(crate::utils::Stats),
+            schemas(crate::utils::StatsPoints),
         ),
         tags(
             (name = "todo", description = "Todo management endpoints.")
@@ -650,6 +676,7 @@ async fn main() -> std::io::Result<()> {
             )
             .service(web::resource("/api/domain/getintents").route(web::get().to(get_intents)))
             .service(web::resource("/api/domain/getstats").route(web::get().to(get_stats)))
+            .service(web::resource("/api/domain/getpoints").route(web::get().to(get_points)))
             .service(web::resource("/api/domain/getvolume").route(web::get().to(get_volume)))
             .service(web::resource("/api/domain/getcmc").route(web::get().to(get_cmc_symbols)))
             .service(
