@@ -183,7 +183,7 @@ pub fn get_cmc_symbol_by_smart_contract_address(
 pub fn get_eth_solana_intents(
     search_params: String,
     period_params: PeriodEnum,
-    period: Option<std::time::Duration>,
+    solved_period: Option<std::time::Duration>,
     timeout_period: Option<std::time::Duration>,
     chain_search_params: ChainSearchEnum,
     limit_params: u32,
@@ -231,7 +231,7 @@ pub fn get_eth_solana_intents(
         query = query.filter(is_cancelled.eq(cancelled));
     }
 
-    if let Some(period) = period {
+    if let Some(period) = solved_period {
         let now = chrono::Utc::now();
         let since = now - period;
 
@@ -442,7 +442,6 @@ pub struct StatsPoints {
 
     pub min_timestamp: i64,
     pub current_timestamp_in_sec: i64,
-
 }
 
 use lazy_static::lazy_static;
@@ -593,7 +592,6 @@ pub async fn stats(
     }
 }
 
-
 pub async fn stats_points(
     period_params: PeriodEnum,
     chain_search_params: ChainSearchEnum,
@@ -609,15 +607,16 @@ pub async fn stats_points(
     );
     let trades_points = intents.len();
 
-    if intents.len() == 0{
+    if intents.len() == 0 {
         return StatsPoints::default();
     }
 
-    let min_timestamp: i64 = intents.iter()
-    .filter(|intent| intent.creation_timestamp_in_sec > 0) // Filter out invalid timestamps
-    .map(|intent| intent.creation_timestamp_in_sec)
-    .min()
-    .unwrap_or_default(); 
+    let min_timestamp: i64 = intents
+        .iter()
+        .filter(|intent| intent.creation_timestamp_in_sec > 0) // Filter out invalid timestamps
+        .map(|intent| intent.creation_timestamp_in_sec)
+        .min()
+        .unwrap_or_default();
     let current_timestamp_in_sec = chrono::Utc::now().timestamp();
 
     let diff = current_timestamp_in_sec - min_timestamp;
@@ -630,12 +629,15 @@ pub async fn stats_points(
     let mut total_out_points = vec![];
     let mut total_fee_points = vec![];
 
-    for i in 1..=12{
-        let start = min_timestamp + (i-1) * time_interval;
+    for i in 1..=12 {
+        let start = min_timestamp + (i - 1) * time_interval;
         let end = min_timestamp + i * time_interval;
-        let this_intents = intents.iter().filter(|intent| {
-            intent.creation_timestamp_in_sec >= start && intent.creation_timestamp_in_sec < end
-        }).collect::<Vec<_>>();
+        let this_intents = intents
+            .iter()
+            .filter(|intent| {
+                intent.creation_timestamp_in_sec >= start && intent.creation_timestamp_in_sec < end
+            })
+            .collect::<Vec<_>>();
         trades_points.push(this_intents.len() as u32);
 
         let mut total_volume: f64 = 0.0;
@@ -643,7 +645,15 @@ pub async fn stats_points(
         let mut total_out: f64 = 0.0;
         let mut top_assets = HashMap::new();
         let mut top_solvers = HashMap::new();
-        let cross_chain_volume = get_intents_data_ref(this_intents, &mut total_volume, &mut total_in, &mut total_out, &mut top_assets, &mut top_solvers).await;
+        let cross_chain_volume = get_intents_data_ref(
+            this_intents,
+            &mut total_volume,
+            &mut total_in,
+            &mut total_out,
+            &mut top_assets,
+            &mut top_solvers,
+        )
+        .await;
         total_volume_points.push(total_volume);
         total_in_points.push(total_in);
         total_out_points.push(total_out);
@@ -653,7 +663,7 @@ pub async fn stats_points(
         total_fee_points.push(total_fee);
     }
 
-    StatsPoints{
+    StatsPoints {
         trades_points,
         total_volume_points,
         total_in_points,
@@ -662,10 +672,16 @@ pub async fn stats_points(
         min_timestamp,
         current_timestamp_in_sec,
     }
-
 }
 
-async fn get_intents_data(intents: Vec<SelectSolanaEthIntents>, total_volume: &mut f64, total_in: &mut f64, total_out: &mut f64, top_assets: &mut HashMap<String, f64>, top_solvers: &mut HashMap<String, f64>) -> f64 {
+async fn get_intents_data(
+    intents: Vec<SelectSolanaEthIntents>,
+    total_volume: &mut f64,
+    total_in: &mut f64,
+    total_out: &mut f64,
+    top_assets: &mut HashMap<String, f64>,
+    top_solvers: &mut HashMap<String, f64>,
+) -> f64 {
     let mut token_price = TOKEN_PRICE.lock().await;
     //let unique token in and token out
     for i in intents.iter() {
@@ -764,7 +780,14 @@ async fn get_intents_data(intents: Vec<SelectSolanaEthIntents>, total_volume: &m
     cross_chain_volume
 }
 
-async fn get_intents_data_ref(intents: Vec<&SelectSolanaEthIntents>, total_volume: &mut f64, total_in: &mut f64, total_out: &mut f64, top_assets: &mut HashMap<String, f64>, top_solvers: &mut HashMap<String, f64>) -> f64 {
+async fn get_intents_data_ref(
+    intents: Vec<&SelectSolanaEthIntents>,
+    total_volume: &mut f64,
+    total_in: &mut f64,
+    total_out: &mut f64,
+    top_assets: &mut HashMap<String, f64>,
+    top_solvers: &mut HashMap<String, f64>,
+) -> f64 {
     let mut token_price = TOKEN_PRICE.lock().await;
     //let unique token in and token out
     for i in intents.iter() {
