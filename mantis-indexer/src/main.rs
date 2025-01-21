@@ -58,6 +58,7 @@ pub struct Intent {
 pub struct GetIntentsQuery {
     pub search: Option<String>,              // Optional search term
     pub period: Option<u8>,                  // Optional period filter
+    pub solved_since_slot: Option<u64>,      // Optional solved slot filter
     pub solved_period_seconds: Option<u64>,  // Optional solved period seconds filter
     pub timeout_period_seconds: Option<u64>, // Optional timeout period seconds filter
     pub chain: Option<u8>,                   // Optional chain filter
@@ -91,6 +92,7 @@ pub const MANTIS_INDEXER_ADMIN2024: &str = "MantisIndexerAdmin2024";
     params(
         ("search" = String, Query, description = "Search term to filter intents"),
         ("period" = u8, Query, description = "Period filter, 0 = All, 1 = Today, 2 = Last 7 days, 3 = Last 30 days"),
+        ("solved_since_slot" = u64, Query, description = "Slot for solved"),
         ("solved_period_seconds" = u64, Query, description = "Period for solved seconds"),
         ("timeout_period_seconds" = u64, Query, description = "Period for timeouts seconds"),
         ("chain" = u8, Query, description = "Chain filter, 0 = All, 1 = Ethereum, 2 = Solana"),
@@ -123,6 +125,7 @@ pub async fn get_intents(query: web::Query<GetIntentsQuery>) -> impl Responder {
     let result: (Vec<SelectSolanaEthIntents>, i64) = utils::get_eth_solana_intents(
         search,
         period_enum,
+        query_params.solved_since_slot,
         solved_period,
         timeout_period,
         chain.into(),

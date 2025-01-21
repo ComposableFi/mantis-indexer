@@ -70,6 +70,10 @@ diesel::table! {
         chain_id -> Int8,
         price_token_in -> Nullable<Float8>,
         price_token_out -> Nullable<Float8>,
+        creation_slot -> Nullable<Int8>,
+        timeout_slot -> Nullable<Int8>,
+        cancelled_slot -> Nullable<Int8>,
+        solved_slot -> Nullable<Int8>,
     }
 }
 
