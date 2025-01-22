@@ -4,9 +4,7 @@ use std::collections::{HashMap, HashSet};
 use crate::models::{SelectSolanaEthIntents, SolanaEthIntents};
 use crate::schema::solana_ethereum_intents::dsl::*;
 use bridge_escrow::events::Event as ContractEvent;
-use chrono::Duration;
 use diesel::dsl::sql;
-use diesel::pg::Pg;
 use diesel::prelude::*;
 use diesel::sql_types::{Bool, Integer};
 use serde::{Deserialize, Serialize};
@@ -183,7 +181,8 @@ pub fn get_cmc_symbol_by_smart_contract_address(
 pub fn get_eth_solana_intents(
     search_params: String,
     period_params: PeriodEnum,
-    period: Option<std::time::Duration>,
+    solved_since: Option<u64>,
+    solved_period: Option<std::time::Duration>,
     timeout_period: Option<std::time::Duration>,
     chain_search_params: ChainSearchEnum,
     limit_params: u32,
@@ -231,17 +230,19 @@ pub fn get_eth_solana_intents(
         query = query.filter(is_cancelled.eq(cancelled));
     }
 
-    if let Some(period) = period {
+    if let Some(period) = solved_period {
         let now = chrono::Utc::now();
         let since = now - period;
 
         query = query.filter(solved_timestamp_in_sec.gt(since.timestamp()));
     }
 
+    if let Some(since) = solved_since {
+        query = query.filter(solved_slot.ge(since as i64));
+    }
+
     // Add timeout-related filters if is_timedout is provided
     if let Some(is_timed_out) = is_timedout_param {
-        // use diesel::sql_types::ops::Sub;
-        use diesel::expression::SqlLiteral;
         let current_timestamp = chrono::Utc::now().timestamp();
         if is_timed_out {
             // If checking for timed out intents
@@ -315,10 +316,19 @@ pub fn get_eth_solana_intents(
         query = query.filter(is_cancelled.eq(cancelled));
     }
 
+    if let Some(period) = solved_period {
+        let now = chrono::Utc::now();
+        let since = now - period;
+
+        query = query.filter(solved_timestamp_in_sec.gt(since.timestamp()));
+    }
+
+    if let Some(since) = solved_since {
+        query = query.filter(solved_slot.ge(since as i64));
+    }
+
     // Add timeout-related filters if is_timedout is provided
     if let Some(is_timed_out) = is_timedout_param {
-        // use diesel::sql_types::ops::Sub;
-        use diesel::expression::SqlLiteral;
         let current_timestamp = chrono::Utc::now().timestamp();
         if is_timed_out {
             // If checking for timed out intents
@@ -370,13 +380,10 @@ pub fn get_eth_solana_intents(
 }
 
 pub fn get_intents_for_dashboard(
-    // search_params: String,
     timestamp: i64,
     period_params: PeriodEnum,
     chain_search_params: ChainSearchEnum,
     solved_only: bool,
-    // limit_params: u32,
-    // page_params: u32,
     connection: &mut PgConnection,
 ) -> Vec<SelectSolanaEthIntents> {
     let mut query = solana_ethereum_intents.into_boxed(); // Use `into_boxed` for dynamic filtering
@@ -410,8 +417,6 @@ pub fn get_intents_for_dashboard(
 
     let result = query
         .order(creation_timestamp_in_sec.desc())
-        // .offset(offset_params.into())             // Skip `n` rows
-        // .limit(limit_params.into())               // Fetch `x` rows
         .load::<SelectSolanaEthIntents>(connection) // Execute query
         .expect("Error loading solana_ethereum_intents");
     return result;
@@ -442,7 +447,6 @@ pub struct StatsPoints {
 
     pub min_timestamp: i64,
     pub current_timestamp_in_sec: i64,
-
 }
 
 use lazy_static::lazy_static;
@@ -593,7 +597,6 @@ pub async fn stats(
     }
 }
 
-
 pub async fn stats_points(
     period_params: PeriodEnum,
     chain_search_params: ChainSearchEnum,
@@ -607,17 +610,17 @@ pub async fn stats_points(
         solved_only,
         connection,
     );
-    let trades_points = intents.len();
 
-    if intents.len() == 0{
+    if intents.len() == 0 {
         return StatsPoints::default();
     }
 
-    let min_timestamp: i64 = intents.iter()
-    .filter(|intent| intent.creation_timestamp_in_sec > 0) // Filter out invalid timestamps
-    .map(|intent| intent.creation_timestamp_in_sec)
-    .min()
-    .unwrap_or_default(); 
+    let min_timestamp: i64 = intents
+        .iter()
+        .filter(|intent| intent.creation_timestamp_in_sec > 0) // Filter out invalid timestamps
+        .map(|intent| intent.creation_timestamp_in_sec)
+        .min()
+        .unwrap_or_default();
     let current_timestamp_in_sec = chrono::Utc::now().timestamp();
 
     let diff = current_timestamp_in_sec - min_timestamp;
@@ -630,12 +633,15 @@ pub async fn stats_points(
     let mut total_out_points = vec![];
     let mut total_fee_points = vec![];
 
-    for i in 1..=12{
-        let start = min_timestamp + (i-1) * time_interval;
+    for i in 1..=12 {
+        let start = min_timestamp + (i - 1) * time_interval;
         let end = min_timestamp + i * time_interval;
-        let this_intents = intents.iter().filter(|intent| {
-            intent.creation_timestamp_in_sec >= start && intent.creation_timestamp_in_sec < end
-        }).collect::<Vec<_>>();
+        let this_intents = intents
+            .iter()
+            .filter(|intent| {
+                intent.creation_timestamp_in_sec >= start && intent.creation_timestamp_in_sec < end
+            })
+            .collect::<Vec<_>>();
         trades_points.push(this_intents.len() as u32);
 
         let mut total_volume: f64 = 0.0;
@@ -643,7 +649,15 @@ pub async fn stats_points(
         let mut total_out: f64 = 0.0;
         let mut top_assets = HashMap::new();
         let mut top_solvers = HashMap::new();
-        let cross_chain_volume = get_intents_data_ref(this_intents, &mut total_volume, &mut total_in, &mut total_out, &mut top_assets, &mut top_solvers).await;
+        let _ = get_intents_data_ref(
+            this_intents,
+            &mut total_volume,
+            &mut total_in,
+            &mut total_out,
+            &mut top_assets,
+            &mut top_solvers,
+        )
+        .await;
         total_volume_points.push(total_volume);
         total_in_points.push(total_in);
         total_out_points.push(total_out);
@@ -653,7 +667,7 @@ pub async fn stats_points(
         total_fee_points.push(total_fee);
     }
 
-    StatsPoints{
+    StatsPoints {
         trades_points,
         total_volume_points,
         total_in_points,
@@ -662,10 +676,16 @@ pub async fn stats_points(
         min_timestamp,
         current_timestamp_in_sec,
     }
-
 }
 
-async fn get_intents_data(intents: Vec<SelectSolanaEthIntents>, total_volume: &mut f64, total_in: &mut f64, total_out: &mut f64, top_assets: &mut HashMap<String, f64>, top_solvers: &mut HashMap<String, f64>) -> f64 {
+async fn get_intents_data(
+    intents: Vec<SelectSolanaEthIntents>,
+    total_volume: &mut f64,
+    total_in: &mut f64,
+    total_out: &mut f64,
+    top_assets: &mut HashMap<String, f64>,
+    top_solvers: &mut HashMap<String, f64>,
+) -> f64 {
     let mut token_price = TOKEN_PRICE.lock().await;
     //let unique token in and token out
     for i in intents.iter() {
@@ -764,7 +784,14 @@ async fn get_intents_data(intents: Vec<SelectSolanaEthIntents>, total_volume: &m
     cross_chain_volume
 }
 
-async fn get_intents_data_ref(intents: Vec<&SelectSolanaEthIntents>, total_volume: &mut f64, total_in: &mut f64, total_out: &mut f64, top_assets: &mut HashMap<String, f64>, top_solvers: &mut HashMap<String, f64>) -> f64 {
+async fn get_intents_data_ref(
+    intents: Vec<&SelectSolanaEthIntents>,
+    total_volume: &mut f64,
+    total_in: &mut f64,
+    total_out: &mut f64,
+    top_assets: &mut HashMap<String, f64>,
+    top_solvers: &mut HashMap<String, f64>,
+) -> f64 {
     let mut token_price = TOKEN_PRICE.lock().await;
     //let unique token in and token out
     for i in intents.iter() {
@@ -1060,6 +1087,7 @@ pub fn update_eth_event_send_funds_to_user_event_cross_chain(
 }
 
 pub async fn store_solana_events(
+    slot: u64,
     events: Vec<Event>,
     connection: &mut PgConnection,
     transaction_hash_params: &str,
@@ -1198,6 +1226,10 @@ pub async fn store_solana_events(
                     solver_transfer_data_user: None,
                     solver_transfer_data_amount: None,
                     chain_id: 1, //0 for ethereum, 1 for solana
+                    creation_slot: None,
+                    timeout_slot: None,
+                    cancelled_slot: None,
+                    solved_slot: Some(slot as i64),
                 };
                 let result = diesel::insert_into(solana_ethereum_intents)
                     .values(solana_intents_item)
@@ -1213,7 +1245,11 @@ pub async fn store_solana_events(
                 let result = diesel::update(
                     solana_ethereum_intents.filter(intent_id.eq(e.intent.intent_id)),
                 )
-                .set((is_solved.eq(true), solved_timestamp_in_sec.eq(current_time)))
+                .set((
+                    is_solved.eq(true),
+                    solved_timestamp_in_sec.eq(current_time),
+                    solved_slot.eq(slot as i64),
+                ))
                 .execute(connection);
                 log::warn!("SendFundsToUser: {:?}", result);
                 info!("SendFundsToUser: {:?}", result);
@@ -1297,6 +1333,10 @@ pub async fn store_solana_events(
                     solver_transfer_data_user: None,
                     solver_transfer_data_amount: None,
                     chain_id: 1, //0 for ethereum, 1 for solana
+                    creation_slot: Some(slot as i64),
+                    timeout_slot: None,
+                    cancelled_slot: None,
+                    solved_slot: None,
                 };
                 let result = diesel::insert_into(solana_ethereum_intents)
                     .values(solana_intents_item)
@@ -1328,7 +1368,11 @@ pub async fn store_solana_events(
                 let result = diesel::update(
                     solana_ethereum_intents.filter(intent_id.eq(intent_id_data.clone())),
                 )
-                .set((is_solved.eq(true), solved_timestamp_in_sec.eq(current_time)))
+                .set((
+                    is_solved.eq(true),
+                    solved_timestamp_in_sec.eq(current_time),
+                    solved_slot.eq(slot as i64),
+                ))
                 .execute(connection);
                 log::warn!("SendFundsToUserCrossChain: {:?}", intent_id_data);
                 info!("SendFundsToUserCrossChain: {:?}", intent_id_data);
@@ -1346,6 +1390,7 @@ pub async fn store_solana_events(
                 .set((
                     is_cancelled.eq(true),
                     cancelled_timestamp_in_sec.eq(current_time),
+                    cancelled_slot.eq(slot as i64),
                 ))
                 .execute(connection);
                 log::info!("OnCancelIntent: {:?}", intent_id);

@@ -76,6 +76,10 @@ pub struct SolanaEthIntents {
     pub timeout_timestamp_in_sec: i64,
     pub cancelled_timestamp_in_sec: Option<i64>,
     pub solved_timestamp_in_sec: Option<i64>,
+    pub creation_slot: Option<i64>,
+    pub timeout_slot: Option<i64>,
+    pub cancelled_slot: Option<i64>,
+    pub solved_slot: Option<i64>,
     pub single_domain: bool,
     pub solver_transfer_data_winner_solver: Option<String>,
     pub solver_transfer_data_token: Option<String>,
@@ -119,6 +123,11 @@ pub struct SelectSolanaEthIntents {
 
     #[diesel(sql_type = Double)] // Maps the field to Double Precision in SQL
     pub price_token_out: Option<f64>,
+
+    pub creation_slot: Option<i64>,
+    pub timeout_slot: Option<i64>,
+    pub cancelled_slot: Option<i64>,
+    pub solved_slot: Option<i64>,
 }
 
 #[derive(Insertable, Debug)]
