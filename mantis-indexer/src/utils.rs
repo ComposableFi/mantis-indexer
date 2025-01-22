@@ -329,7 +329,6 @@ pub fn get_eth_solana_intents(
 
     // Add timeout-related filters if is_timedout is provided
     if let Some(is_timed_out) = is_timedout_param {
-        // use diesel::sql_types::ops::Sub;
         let current_timestamp = chrono::Utc::now().timestamp();
         if is_timed_out {
             // If checking for timed out intents

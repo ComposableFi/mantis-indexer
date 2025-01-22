@@ -15,7 +15,6 @@ pub mod solana_chain {
     use solana_client::nonblocking::rpc_client::RpcClient;
     use solana_client::rpc_config::RpcTransactionConfig;
     use solana_sdk::commitment_config::CommitmentLevel;
-    use solana_sdk::pubkey::Pubkey;
     use solana_sdk::signature::Signature;
     use solana_sdk::transaction::VersionedTransaction;
     use solana_transaction_status::{
