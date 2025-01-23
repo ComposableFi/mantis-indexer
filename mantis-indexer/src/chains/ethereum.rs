@@ -350,7 +350,8 @@ pub mod ethereum_chain {
 
                                         let block_number_plain: u64 = number.as_u64();
                                         let intent = get_intent_info_by_block_number(client.clone(), intent_id, block_number_plain).await;
-                                        let token_in_price = crate::price_client::get_price(intent.token_in.to_string()).await.unwrap_or(None);
+                                        let token_in_str = format!("{:?}", intent.token_in.clone());
+                                        let token_in_price = crate::price_client::get_price(token_in_str).await.unwrap_or(None);
                                         let token_in_price = match token_in_price{
                                             Some(token_in_price) => {
                                                 Some(token_in_price.price)
@@ -502,9 +503,9 @@ pub mod ethereum_chain {
                                     let intent = get_intent_info(client.clone(), intent_id).await;
                                     update_eth_event(
                                         update_intent.intentId.to_string(),
-                                        intent.src_user.clone().to_string(),
+                                        format!("{:?}", intent.src_user.clone()),
                                         intent.dst_user.clone(),
-                                        intent.token_in.clone().to_string(),
+                                        format!("{:?}", intent.token_in.clone()),
                                         intent.amount_in.as_u64() as i64,
                                         intent.token_out.clone(),
                                         intent.amount_out.as_u64() as i64,
