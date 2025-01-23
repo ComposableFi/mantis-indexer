@@ -129,6 +129,7 @@ pub mod ethereum_chain {
         token_out: String,
         amount_out: U256,
         dst_user: String,
+        winner_solver: String,
         timeout: U256,
     }
 
@@ -373,7 +374,7 @@ pub mod ethereum_chain {
                                             token_out: intent.token_out.clone(),
                                             price_token_out: token_out_price,
                                             amount_out: intent.amount_out.as_u64() as i64,
-                                            winner_solver: intent.dst_user,
+                                            winner_solver: intent.winner_solver.clone(),
                                             creation_timestamp_in_sec: current_time as i64,
                                             timeout_timestamp_in_sec: intent.timeout.as_u64() as i64,
                                             cancelled_timestamp_in_sec: None,
@@ -499,7 +500,7 @@ pub mod ethereum_chain {
                                         intent.amount_in.as_u64() as i64,
                                         intent.token_out.clone(),
                                         intent.amount_out.as_u64() as i64,
-                                        intent.dst_user,
+                                        intent.winner_solver,
                                         connection,
                                     );
                                     continue;
@@ -551,7 +552,7 @@ pub mod ethereum_chain {
             token_out,
             amount_out,
             dst_user,
-            _winner_solver,
+            winner_solver,
             timeout,
         ) = contract
             .get_intent_info(intent_id.into())
@@ -566,6 +567,7 @@ pub mod ethereum_chain {
             token_out,
             amount_out,
             dst_user,
+            winner_solver,
             timeout,
         }
     }
@@ -586,7 +588,7 @@ pub mod ethereum_chain {
             token_out,
             amount_out,
             dst_user,
-            _winner_solver,
+            winner_solver,
             timeout,
         ) = contract
             .get_intent_info(intent_id.into())
@@ -604,7 +606,7 @@ pub mod ethereum_chain {
                 token_out,
                 amount_out,
                 dst_user,
-                _winner_solver,
+                winner_solver,
                 timeout,
             ) = contract
                 .get_intent_info(intent_id.into())
@@ -619,6 +621,7 @@ pub mod ethereum_chain {
                 token_out,
                 amount_out,
                 dst_user,
+                winner_solver,
                 timeout,
             };
         }
@@ -630,6 +633,7 @@ pub mod ethereum_chain {
             token_out,
             amount_out,
             dst_user,
+            winner_solver,
             timeout,
         }
     }
