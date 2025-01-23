@@ -1,27 +1,37 @@
 pub mod solana_chain {
+    use crate::broadcast;
     use crate::chains::json;
+    use crate::ethereum::ethereum_chain::CrossChainMsgSolver;
     use crate::utils::OnCancelIntentEvent;
+    use actix_web::rt::System;
     use anchor_client::solana_sdk::commitment_config::CommitmentConfig;
+    use anchor_client::Cluster;
     use anyhow::Result;
     use base64;
     use base64::Engine;
     use borsh::BorshDeserialize;
-    use bridge_escrow::events::Event;
+    use bridge_escrow::events::{Event, StoreIntent};
+    use bridge_escrow::Intent;
     use futures::{SinkExt, StreamExt};
-    use log::{debug, error, info, warn};
+    use log::{debug, error, info, trace};
     use reqwest::blocking::Client;
     use serde::{Deserialize, Serialize};
     use serde_json::Value;
     use solana_client::nonblocking::rpc_client::RpcClient;
-    use solana_client::rpc_config::RpcTransactionConfig;
+    use solana_client::rpc_config::{RpcSendTransactionConfig, RpcTransactionConfig};
     use solana_sdk::commitment_config::CommitmentLevel;
-    use solana_sdk::signature::Signature;
+    use solana_sdk::pubkey::Pubkey;
+    use solana_sdk::signature::{Keypair, Signature, Signer};
     use solana_sdk::transaction::VersionedTransaction;
     use solana_transaction_status::{
         EncodedConfirmedTransactionWithStatusMeta, EncodedTransaction, TransactionBinaryEncoding,
     };
+    use spl_associated_token_account::get_associated_token_address;
+    use std::env;
     use std::str::FromStr;
     use std::sync::atomic::{AtomicU64, Ordering};
+    use std::sync::Arc;
+    use std::thread;
     use std::thread::sleep;
     use std::time::{Duration, SystemTime, UNIX_EPOCH};
     use tokio_tungstenite::connect_async;
@@ -216,6 +226,8 @@ pub mod solana_chain {
 
     pub async fn solana_listening() -> Result<(), String> {
         //todo double check where to get the auctioneer address.
+        let auctioneer = "5zCZ3jk8EZnJyG7fhDqD6tmqiYTLZjik5HUpGMnHrZfC";
+        let auctioneer_state = Pubkey::find_program_address(&[b"auctioneer"], &bridge_escrow::ID).0;
         let connection = &mut crate::utils::establish_connection();
         let ws_url = "wss://mainnet.helius-rpc.com/?api-key=66e40465-1f5b-4fb0-a84b-2175801a5ac4";
         let http_url = ws_url
@@ -257,7 +269,7 @@ pub mod solana_chain {
                 match message {
                     Ok(Message::Text(text)) => {
                         debug!("Received message text: {text}");
-                        let Ok((logs, slot)) = extract_logs(&text) else {
+                        let Ok(logs) = extract_logs(&text) else {
                             continue;
                         };
                         let parsed: Result<Value, _> = serde_json::from_str(&text);
@@ -286,7 +298,6 @@ pub mod solana_chain {
                             if log.contains("Program data:") && log.len() > 15 {
                                 let events = get_events_from_logs(vec![log.to_string()]);
                                 crate::utils::store_solana_events(
-                                    slot,
                                     events
                                         .0
                                         .into_iter()
@@ -333,7 +344,6 @@ pub mod solana_chain {
                             })
                             .collect::<Vec<_>>();
                         crate::utils::store_solana_events(
-                            slot,
                             parsed_events,
                             connection,
                             &transaction_hash,
@@ -353,7 +363,7 @@ pub mod solana_chain {
         }
     }
 
-    fn extract_logs(message: &str) -> anyhow::Result<(Vec<String>, u64)> {
+    fn extract_logs(message: &str) -> anyhow::Result<Vec<String>> {
         let parsed: serde_json::Value = serde_json::from_str(message)?;
 
         let value = &parsed["params"]["result"]["value"];
@@ -365,17 +375,7 @@ pub mod solana_chain {
                     .collect()
             })
             .unwrap_or_default();
-
-        let slot = &parsed["params"]["result"]["context"]["slot"];
-        let slot = if let Some(Some(slot)) = slot.as_number().map(|n| n.as_u64()) {
-            slot
-        } else {
-            warn!("Unable to read params.result.context.slot as number, using default 0");
-
-            0
-        };
-
-        Ok((logs, slot))
+        Ok(logs)
     }
 
     pub fn get_events_from_logs(logs: Vec<String>) -> (Vec<Event>, u64) {

@@ -1,16 +1,21 @@
 mod chains;
 
+use crate::solana::solana_chain::solana_listening;
 use actix_web::{web, App, HttpResponse, HttpServer, Responder};
-use chains::{
-    ethereum::ethereum_chain::ethereum_listening, init_system,
-    solana::solana_chain::solana_listening,
-};
+use ethereum::ethereum_chain::ethereum_listening;
 use log::{info, LevelFilter};
+use models::SolanaEthIntents;
 use serde::{Deserialize, Serialize};
-use std::{env, time::Duration};
+use std::sync::Arc;
+use std::time::Duration;
+use std::{env, panic, result, thread};
+use tokio::net::TcpListener;
 use tokio::sync::broadcast;
-use utoipa::OpenApi;
 use utoipa::ToSchema;
+use utoipa::{
+    openapi::security::{ApiKey, ApiKeyValue, SecurityScheme},
+    Modify, OpenApi,
+};
 use utoipa_swagger_ui::SwaggerUi;
 
 mod cmc;
@@ -19,6 +24,10 @@ mod price_client;
 mod models;
 mod schema;
 mod utils;
+
+use crate::chains::*;
+use crate::schema::solana_ethereum_intents::is_cancelled;
+use crate::utils::PeriodEnum;
 
 #[cfg(test)]
 mod tests;
@@ -46,10 +55,6 @@ pub struct Intent {
     pub timeout_timestamp_in_sec: i64,
     pub cancelled_timestamp_in_sec: Option<i64>,
     pub solved_timestamp_in_sec: Option<i64>,
-    pub creation_slot: Option<i64>,
-    pub timeout_slot: Option<i64>,
-    pub cancelled_slot: Option<i64>,
-    pub solved_slot: Option<i64>,
     pub single_domain: bool,
     pub transaction_hash: String,
     pub chain_id: i64,
@@ -62,8 +67,7 @@ pub struct Intent {
 pub struct GetIntentsQuery {
     pub search: Option<String>,              // Optional search term
     pub period: Option<u8>,                  // Optional period filter
-    pub solved_since_slot: Option<u64>,      // Optional solved slot filter
-    pub solved_period_seconds: Option<u64>,  // Optional solved period seconds filter
+    pub period_seconds: Option<u64>,         // Optional period seconds filter
     pub timeout_period_seconds: Option<u64>, // Optional timeout period seconds filter
     pub chain: Option<u8>,                   // Optional chain filter
     pub limit: Option<u32>,                  // Optional limit
@@ -96,8 +100,7 @@ pub const MANTIS_INDEXER_ADMIN2024: &str = "MantisIndexerAdmin2024";
     params(
         ("search" = String, Query, description = "Search term to filter intents"),
         ("period" = u8, Query, description = "Period filter, 0 = All, 1 = Today, 2 = Last 7 days, 3 = Last 30 days"),
-        ("solved_since_slot" = u64, Query, description = "Slot for solved"),
-        ("solved_period_seconds" = u64, Query, description = "Period for solved seconds"),
+        ("period_seconds" = u64, Query, description = "Period seconds"),
         ("timeout_period_seconds" = u64, Query, description = "Period for timeouts seconds"),
         ("chain" = u8, Query, description = "Chain filter, 0 = All, 1 = Ethereum, 2 = Solana"),
         ("limit" = u32, Query, description = "Limit the number of results"),
@@ -124,13 +127,12 @@ pub async fn get_intents(query: web::Query<GetIntentsQuery>) -> impl Responder {
 
     let period_enum = period.into();
     let timeout_period = query_params.timeout_period_seconds.map(Duration::from_secs);
-    let solved_period = query_params.solved_period_seconds.map(Duration::from_secs);
+    let period_seconds = query_params.period_seconds.map(Duration::from_secs);
     use crate::models::SelectSolanaEthIntents;
     let result: (Vec<SelectSolanaEthIntents>, i64) = utils::get_eth_solana_intents(
         search,
         period_enum,
-        query_params.solved_since_slot,
-        solved_period,
+        period_seconds,
         timeout_period,
         chain.into(),
         limit,
@@ -175,14 +177,10 @@ pub async fn get_intents(query: web::Query<GetIntentsQuery>) -> impl Responder {
             timeout_timestamp_in_sec: i.timeout_timestamp_in_sec,
             cancelled_timestamp_in_sec: i.cancelled_timestamp_in_sec,
             solved_timestamp_in_sec: i.solved_timestamp_in_sec,
-            creation_slot: i.creation_slot,
-            timeout_slot: i.timeout_slot,
-            cancelled_slot: i.cancelled_slot,
-            solved_slot: i.solved_slot,
             single_domain: i.single_domain,
             transaction_hash: i.transaction_hash,
             chain_id: i.chain_id,
-            status,
+            status: status,
             price_token_in: i.price_token_in,
             price_token_out: i.price_token_out,
         };
@@ -243,14 +241,10 @@ pub async fn get_intent(
             timeout_timestamp_in_sec: i.timeout_timestamp_in_sec,
             cancelled_timestamp_in_sec: i.cancelled_timestamp_in_sec,
             solved_timestamp_in_sec: i.solved_timestamp_in_sec,
-            creation_slot: i.creation_slot,
-            timeout_slot: i.timeout_slot,
-            cancelled_slot: i.cancelled_slot,
-            solved_slot: i.solved_slot,
             single_domain: i.single_domain,
             transaction_hash: i.transaction_hash,
             chain_id: i.chain_id,
-            status,
+            status: status,
             price_token_in: i.price_token_in,
             price_token_out: i.price_token_out,
         };

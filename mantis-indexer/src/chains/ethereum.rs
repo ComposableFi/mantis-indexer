@@ -1,22 +1,34 @@
 pub mod ethereum_chain {
-    use crate::chains::ESCROW_SC_ETHEREUM;
+    use crate::broadcast;
+    use crate::chains::json;
+    use crate::chains::Value;
     use crate::env;
     use crate::models::SolanaEthIntents;
     use crate::utils::store_eth_event;
     use crate::utils::store_eth_event_cross_chain_msg_solver;
+    use crate::utils::store_eth_event_cross_chain_msg_user;
     use crate::utils::update_eth_event;
     use crate::utils::update_eth_event_send_funds_to_user_event;
+    use crate::ESCROW_SC_ETHEREUM;
+    use crate::ESCROW_SC_SOLANA;
     use alloy_primitives::hex;
     use alloy_primitives::{Log, B256};
     use alloy_sol_types::sol;
     use alloy_sol_types::SolEvent;
+    use bridge_escrow::events::SendFundsToUserCrossChain;
     use ethers::prelude::abigen;
     use ethers::prelude::*;
+    use ethers::utils::hash_message;
+    use solana_sdk::pubkey::Pubkey;
     use std::convert::TryFrom;
     use std::str::FromStr;
     use std::sync::atomic::{AtomicU64, Ordering};
     use std::sync::Arc;
+    use std::thread;
     use std::time;
+    use tokio::time::sleep;
+    use tokio::time::Duration;
+    use tokio_tungstenite::tungstenite::protocol::Message;
 
     static ETHEREUM_BLOCK_NUMBER: AtomicU64 = AtomicU64::new(0);
 
@@ -379,10 +391,6 @@ pub mod ethereum_chain {
                                             timeout_timestamp_in_sec: intent.timeout.as_u64() as i64,
                                             cancelled_timestamp_in_sec: None,
                                             solved_timestamp_in_sec: None,
-                                            creation_slot: None,
-                                            timeout_slot: None,
-                                            cancelled_slot: None,
-                                            solved_slot: None,
                                             single_domain: false,
                                             solver_transfer_data_winner_solver: None,
                                             solver_transfer_data_token: None,
