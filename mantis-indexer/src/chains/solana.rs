@@ -229,7 +229,7 @@ pub mod solana_chain {
         let auctioneer = "5zCZ3jk8EZnJyG7fhDqD6tmqiYTLZjik5HUpGMnHrZfC";
         let auctioneer_state = Pubkey::find_program_address(&[b"auctioneer"], &bridge_escrow::ID).0;
         let connection = &mut crate::utils::establish_connection();
-        let ws_url = "wss://mainnet.helius-rpc.com/?api-key=66e40465-1f5b-4fb0-a84b-2175801a5ac4";
+        let ws_url = "wss://cosmopolitanism-saltwort-wclzzpyvrk-dedicated.helius-rpc.com/?api-key=21ddfc65-32a5-4870-9654-078d9cfd75db";
         let http_url = ws_url
             .replacen("wss://", "https://", 1)
             .replacen("ws://", "http://", 1);
