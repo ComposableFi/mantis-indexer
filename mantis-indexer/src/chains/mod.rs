@@ -17,7 +17,9 @@ use tokio::time::Duration;
 
 
 // pub const ESCROW_SC_ETHEREUM: &str = "0x393D402F48F0F468030082b5410a58cA2231FD34";
-pub const ESCROW_SC_ETHEREUM: &str = "0x64e78873057769a5fd9a2278e6820666ec7e87f9";
+
+pub const ESCROW_SC_ETHEREUM: &str = "0xAFC426c69e03fAb4BeC7de1Ec69cF5281840D395";
+// pub const ESCROW_SC_ETHEREUM: &str = "0x64e78873057769a5fd9a2278e6820666ec7e87f9";
 pub const ESCROW_SC_SOLANA: &str = "AhfoGVmS19tvkEG2hBuZJ1D6qYEjyFmXZ1qPoFD6H4Mj";
 
 // to check tx_proofs (user & solver)
