@@ -1,4 +1,5 @@
 mod chains;
+mod merkle_tree;
 
 use crate::solana::solana_chain::solana_listening;
 use actix_web::{web, App, HttpResponse, HttpServer, Responder};
@@ -6,6 +7,8 @@ use ethereum::ethereum_chain::ethereum_listening;
 use log::{info, LevelFilter};
 use models::SolanaEthIntents;
 use serde::{Deserialize, Serialize};
+use solana_sdk::pubkey::Pubkey;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 use std::{env, panic, result, thread};
@@ -699,4 +702,22 @@ async fn main() -> std::io::Result<()> {
     // if let Err(e) = handle1.await {
     //     panic!("Solana Task panicked: {:?}", e);
     // }
+}
+
+use std::str::FromStr;
+
+fn x(path: &str, pub_key: &str) {
+    use crate::merkle_tree::airdrop_merkle_tree::AirdropMerkleTree;
+
+    let claimant_wallet = Pubkey::from_str(pub_key).unwrap();
+    let merkle_tree: AirdropMerkleTree = AirdropMerkleTree::new_from_csv(&PathBuf::from(""))
+        .expect("failed to load merkle tree from file");
+
+    let node = merkle_tree.get_node(&claimant_wallet);
+
+    let proof = node.proof;
+    let total_locked = node.total_locked_validator + node.total_locked_searcher + node.total_locked_staker;
+    let total_unlocked = node.total_unlocked_validator + node.total_unlocked_searcher + node.total_unlocked_staker;
+
+
 }
