@@ -278,7 +278,7 @@ pub async fn get_intent(
 pub async fn vesting(
     search: web::Path<String>, // Extracting intent_id from the URL path
 ) -> impl Responder {
-    let data = get_vesting_data_from_csv("vesting.csv", &search.into_inner());
+    let data = get_vesting_data_from_csv("/data/mantis-indexer/mantis-indexer/vesting.csv", &search.into_inner());
     if data.is_none() {
         return HttpResponse::NotFound().finish();
     }
