@@ -270,7 +270,7 @@ pub async fn get_intent(
         ("search" = String, Path, description = "solana public key")
     ),
     responses(
-        (status = 200, description = "Successfully retrieved the proofs", body = IntentResp),
+        (status = 200, description = "Successfully retrieved the proofs", body = VestingData),
         (status = 404, description = "data not found"),
         (status = 500, description = "Internal server error")
     )
@@ -278,7 +278,7 @@ pub async fn get_intent(
 pub async fn vesting(
     search: web::Path<String>, // Extracting intent_id from the URL path
 ) -> impl Responder {
-    let data = get_vesting_data_from_csv("", &search.into_inner());
+    let data = get_vesting_data_from_csv("vesting.csv", &search.into_inner());
     if data.is_none() {
         return HttpResponse::NotFound().finish();
     }
@@ -675,10 +675,12 @@ async fn main() -> std::io::Result<()> {
             del_cmc_symbol,
             get_cmc_symbols,
             get_stats,
-            get_points
+            get_points,
+            vesting
         ),
         components(
             schemas(IntentResp),
+            schemas(VestingData),
             schemas(Intent),
             schemas(CmcSymbolsStoreParams),
             schemas(crate::utils::Stats),
@@ -709,6 +711,9 @@ async fn main() -> std::io::Result<()> {
             .service(
                 web::resource("/api/domain/getintent/{search}").route(web::get().to(get_intent)),
             )
+            .service(
+                web::resource("/api/domain/vesting/{search}").route(web::get().to(vesting)),
+            )
             .service(web::resource("/api/domain/storecmc").route(web::post().to(store_cmc_symbol)))
             .service(web::resource("/api/domain/deletecmc").route(web::post().to(del_cmc_symbol)))
             .service(
@@ -734,7 +739,7 @@ fn get_vesting_data_from_csv(path: &str, pub_key: &str) -> Option<VestingData> {
     use crate::merkle_tree::airdrop_merkle_tree::AirdropMerkleTree;
 
     let claimant_wallet = Pubkey::from_str(pub_key).unwrap();
-    let merkle_tree: AirdropMerkleTree = AirdropMerkleTree::new_from_csv(&PathBuf::from(""))
+    let merkle_tree: AirdropMerkleTree = AirdropMerkleTree::new_from_csv(&PathBuf::from(path))
         .expect("failed to load merkle tree from file");
 
     let node = merkle_tree.get_node_optional(&claimant_wallet);
