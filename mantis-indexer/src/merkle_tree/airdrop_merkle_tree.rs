@@ -1,3 +1,4 @@
+use core::option::Option;
 use std::{
     collections::{HashMap, HashSet},
     fs::File,
@@ -140,6 +141,16 @@ impl AirdropMerkleTree {
         }
 
         panic!("Claimant not found in tree");
+    }
+
+    pub fn get_node_optional(&self, claimant: &Pubkey) -> Option<TreeNode> {
+        for i in self.tree_nodes.iter() {
+            if i.claimant == *claimant {
+                return Some(i.clone());
+            }
+        }
+
+        None
     }
 
     fn validate(&self) -> Result<()> {

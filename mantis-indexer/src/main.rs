@@ -8,6 +8,7 @@ use log::{info, LevelFilter};
 use models::SolanaEthIntents;
 use serde::{Deserialize, Serialize};
 use solana_sdk::pubkey::Pubkey;
+use core::option::Option;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -259,6 +260,29 @@ pub async fn get_intent(
         return HttpResponse::Ok().body(serde_json::to_string(&x).unwrap());
     }
     return HttpResponse::NotFound().finish();
+}
+
+
+#[utoipa::path(
+    get,
+    path = "/api/domain/vesting/{search}",
+    params(
+        ("search" = String, Path, description = "solana public key")
+    ),
+    responses(
+        (status = 200, description = "Successfully retrieved the proofs", body = IntentResp),
+        (status = 404, description = "data not found"),
+        (status = 500, description = "Internal server error")
+    )
+)]
+pub async fn vesting(
+    search: web::Path<String>, // Extracting intent_id from the URL path
+) -> impl Responder {
+    let data = get_vesting_data_from_csv("", &search.into_inner());
+    if data.is_none() {
+        return HttpResponse::NotFound().finish();
+    }
+    HttpResponse::Ok().body(serde_json::to_string(&data.unwrap()).unwrap())
 }
 
 pub fn setup_logging() {
@@ -706,18 +730,35 @@ async fn main() -> std::io::Result<()> {
 
 use std::str::FromStr;
 
-fn x(path: &str, pub_key: &str) {
+fn get_vesting_data_from_csv(path: &str, pub_key: &str) -> Option<VestingData> {
     use crate::merkle_tree::airdrop_merkle_tree::AirdropMerkleTree;
 
     let claimant_wallet = Pubkey::from_str(pub_key).unwrap();
     let merkle_tree: AirdropMerkleTree = AirdropMerkleTree::new_from_csv(&PathBuf::from(""))
         .expect("failed to load merkle tree from file");
 
-    let node = merkle_tree.get_node(&claimant_wallet);
+    let node = merkle_tree.get_node_optional(&claimant_wallet);
+    if node.is_none() {
+        return None;
+    }
+
+    let node = node.unwrap();
 
     let proof = node.proof;
     let total_locked = node.total_locked_validator + node.total_locked_searcher + node.total_locked_staker;
     let total_unlocked = node.total_unlocked_validator + node.total_unlocked_searcher + node.total_unlocked_staker;
-
-
+    Some(VestingData {
+        proof,
+        total_locked,
+        total_unlocked,
+    })
 }
+
+#[derive(Serialize, Deserialize, Clone, Debug, ToSchema)]
+pub struct VestingData{
+    pub proof: Option<Vec<[u8; 32]>>,
+    pub total_locked: u64,
+    pub total_unlocked: u64,
+}
+
+
