@@ -265,7 +265,7 @@ pub async fn get_intent(
 
 #[utoipa::path(
     get,
-    path = "/api/domain/vesting/{search}",
+    path = "/api/domain/vesting/{search}{allocation}",
     params(
         ("search" = String, Path, description = "solana public key"),
         ("allocation" = String, Path, description = "allocation. 'devnet' for devnet, 'seed' for seed mainnet allocation")
@@ -284,9 +284,9 @@ pub async fn vesting(
     if allocation != "devnet" && allocation != "seed" {
         return HttpResponse::NotFound().finish();
     }
-    // let file = "/data/mantis-indexer/mantis-indexer/{}.csv".replace("{}", &allocation.to_string());
-    // let data = get_vesting_data_from_csv(&file, &search.into_inner());
-    let data = get_vesting_data_from_csv("/data/mantis-indexer/mantis-indexer/devnet.csv", &search.into_inner());
+    let file = "/data/mantis-indexer/mantis-indexer/{}.csv".replace("{}", &allocation.to_string());
+    let data = get_vesting_data_from_csv(&file, &search.into_inner());
+    // let data = get_vesting_data_from_csv("/data/mantis-indexer/mantis-indexer/vesting.csv", &search.into_inner());
     if data.is_none() {
         return HttpResponse::NotFound().finish();
     }
@@ -720,7 +720,7 @@ async fn main() -> std::io::Result<()> {
                 web::resource("/api/domain/getintent/{search}").route(web::get().to(get_intent)),
             )
             .service(
-                web::resource("/api/domain/vesting/{search}").route(web::get().to(vesting)),
+                web::resource("/api/domain/vesting/{search}{allocation}").route(web::get().to(vesting)),
             )
             .service(web::resource("/api/domain/storecmc").route(web::post().to(store_cmc_symbol)))
             .service(web::resource("/api/domain/deletecmc").route(web::post().to(del_cmc_symbol)))
