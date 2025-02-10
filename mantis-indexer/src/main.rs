@@ -267,7 +267,8 @@ pub async fn get_intent(
     get,
     path = "/api/domain/vesting/{search}",
     params(
-        ("search" = String, Path, description = "solana public key")
+        ("search" = String, Path, description = "solana public key"),
+        ("allocation" = String, Path, description = "allocation. 'devnet' for devnet, 'seed' for seed mainnet allocation")
     ),
     responses(
         (status = 200, description = "Successfully retrieved the proofs", body = VestingData),
@@ -277,8 +278,15 @@ pub async fn get_intent(
 )]
 pub async fn vesting(
     search: web::Path<String>, // Extracting intent_id from the URL path
+    allocation: web::Path<String>, // Extracting intent_id from the URL path
 ) -> impl Responder {
-    let data = get_vesting_data_from_csv("/data/mantis-indexer/mantis-indexer/vesting.csv", &search.into_inner());
+    let allocation = allocation.into_inner();
+    if allocation != "devnet" && allocation != "seed" {
+        return HttpResponse::NotFound().finish();
+    }
+    let file = "/data/mantis-indexer/mantis-indexer/{}.csv".replace("{}", &allocation.to_string());
+    let data = get_vesting_data_from_csv(&file, &search.into_inner());
+    // let data = get_vesting_data_from_csv("/data/mantis-indexer/mantis-indexer/vesting.csv", &search.into_inner());
     if data.is_none() {
         return HttpResponse::NotFound().finish();
     }
