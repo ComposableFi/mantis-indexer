@@ -284,9 +284,9 @@ pub async fn vesting(
     if allocation != "devnet" && allocation != "seed" {
         return HttpResponse::NotFound().finish();
     }
-    let file = "/data/mantis-indexer/mantis-indexer/{}.csv".replace("{}", &allocation.to_string());
-    let data = get_vesting_data_from_csv(&file, &search.into_inner());
-    // let data = get_vesting_data_from_csv("/data/mantis-indexer/mantis-indexer/vesting.csv", &search.into_inner());
+    // let file = "/data/mantis-indexer/mantis-indexer/{}.csv".replace("{}", &allocation.to_string());
+    // let data = get_vesting_data_from_csv(&file, &search.into_inner());
+    let data = get_vesting_data_from_csv("/data/mantis-indexer/mantis-indexer/devnet.csv", &search.into_inner());
     if data.is_none() {
         return HttpResponse::NotFound().finish();
     }
