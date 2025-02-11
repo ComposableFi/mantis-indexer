@@ -295,7 +295,8 @@ pub async fn vesting(
         "advisors",
         "angels",
         "cliff",
-        "solvers"
+        "solvers",
+        "solana"
     ];
     if allocations_file.to_vec().iter().find(|&&x| x == allocation).is_none() {
         return HttpResponse::NotFound().finish();
