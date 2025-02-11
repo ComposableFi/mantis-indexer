@@ -289,7 +289,15 @@ pub async fn vesting(
     let search = query.into_inner();
     let allocation = search.allocation.unwrap_or("devnet".to_string());
     let search = search.search;
-    if allocation != "devnet" && allocation != "seed" {
+    let allocations_file = &[
+        "devnet",
+        "seed",
+        "advisors",
+        "angels",
+        "cliff",
+        "solvers"
+    ];
+    if allocations_file.to_vec().iter().find(|&&x| x == allocation).is_none() {
         return HttpResponse::NotFound().finish();
     }
     let file = "/data/mantis-indexer/mantis-indexer/{}.csv".replace("{}", &allocation.to_string());
