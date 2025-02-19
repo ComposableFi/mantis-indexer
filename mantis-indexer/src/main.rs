@@ -297,7 +297,11 @@ pub async fn vesting(
         "cliff",
         "solvers",
         "solana",
-        "seriesaangular"
+        "seriesaangular",
+        "liquidity_round",
+        "single_advisor",
+        "polychain",
+        "6_month_lock_24_month_vest",
     ];
     if allocations_file.to_vec().iter().find(|&&x| x == allocation).is_none() {
         return HttpResponse::NotFound().finish();
