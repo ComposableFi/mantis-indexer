@@ -302,6 +302,7 @@ pub async fn vesting(
         "single_advisor",
         "polychain",
         "6_month_lock_24_month_vest",
+        "angular_single"
     ];
     if allocations_file.to_vec().iter().find(|&&x| x == allocation).is_none() {
         return HttpResponse::NotFound().finish();
